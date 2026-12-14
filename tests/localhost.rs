@@ -394,7 +394,7 @@ fn help_version_and_errors_keep_the_cli_automation_contract() {
     let version = cli().arg("--version").output().unwrap();
     assert_eq!(
         String::from_utf8_lossy(&version.stdout).trim(),
-        "apiwiz 0.1.0"
+        concat!("apiwiz ", env!("CARGO_PKG_VERSION"))
     );
     assert!(cli().arg("--help").output().unwrap().status.success());
     let malformed = cli()
