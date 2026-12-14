@@ -1,0 +1,317 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
+use std::io::{BufWriter, Read, Write};
+use std::path::Path;
+
+use anyhow::{Context, Result, bail, ensure};
+use reqwest::Url;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+
+const MAX_PROJECT_BYTES: usize = 8 * 1024 * 1024;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Header {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BodyFormat {
+    #[default]
+    Text,
+    Json,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Auth {
+    #[default]
+    None,
+    BearerEnv {
+        token_var: String,
+    },
+    BasicEnv {
+        username_var: String,
+        password_var: String,
+    },
+}
+
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Request {
+    pub method: String,
+    pub url: String,
+    pub query: Vec<Header>,
+    pub headers: Vec<Header>,
+    pub body: Option<String>,
+    pub body_format: BodyFormat,
+    pub auth: Auth,
+}
+
+impl Default for Request {
+    fn default() -> Self {
+        Self {
+            method: "GET".into(),
+            url: String::new(),
+            query: Vec::new(),
+            headers: Vec::new(),
+            body: None,
+            body_format: BodyFormat::Text,
+            auth: Auth::None,
+        }
+    }
+}
+
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Environment {
+    pub variables: BTreeMap<String, String>,
+}
+
+impl Environment {
+    pub fn load(path: impl AsRef<Path>) -> Result<Self> {
+        read_project(path.as_ref())
+    }
+
+    /// Import one explicitly selected variable. Project templates only read this map.
+    pub fn import_process_variable(&mut self, name: &str) -> Result<()> {
+        ensure!(valid_name(name), "expected a variable name");
+        if !self.variables.contains_key(name) {
+            let value = std::env::var(name)
+                .with_context(|| format!("process variable {name} has no UTF-8 value"))?;
+            self.variables.insert(name.to_owned(), value);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn resolve(&self, name: &str) -> Result<String> {
+        ensure!(valid_name(name), "expected a variable name");
+        self.variables
+            .get(name)
+            .cloned()
+            .with_context(|| format!("variable {name} has no value"))
+    }
+
+    pub(crate) fn render(&self, template: &str, max_bytes: usize) -> Result<String> {
+        self.render_variables(template, max_bytes, false)
+    }
+
+    pub(crate) fn render_json(&self, template: &str, max_bytes: usize) -> Result<String> {
+        self.render_variables(template, max_bytes, true)
+    }
+
+    fn render_variables(&self, template: &str, max_bytes: usize, json: bool) -> Result<String> {
+        let mut output = String::new();
+        let mut rest = template;
+        let mut quoted = false;
+        while let Some((before, after)) = rest.split_once("{{") {
+            let (placeholder, next) = after
+                .split_once("}}")
+                .context("unclosed variable placeholder")?;
+            let value = self.resolve(placeholder.trim())?;
+            if json {
+                let mut escaped = false;
+                for byte in before.bytes() {
+                    match (quoted, escaped, byte) {
+                        (_, true, _) => escaped = false,
+                        (true, false, b'\\') => escaped = true,
+                        (_, false, b'"') => quoted = !quoted,
+                        _ => (),
+                    }
+                }
+                ensure!(
+                    !escaped,
+                    "a JSON variable placeholder cannot begin inside an escape"
+                );
+            }
+            let escaped_value;
+            let value = if quoted {
+                escaped_value = serde_json::to_string(&value)?;
+                &escaped_value[1..escaped_value.len() - 1]
+            } else {
+                &value
+            };
+            ensure!(
+                output
+                    .len()
+                    .saturating_add(before.len())
+                    .saturating_add(value.len())
+                    <= max_bytes,
+                "expanded request field exceeds the supported size"
+            );
+            output.push_str(before);
+            output.push_str(value);
+            rest = next;
+        }
+        ensure!(
+            output.len().saturating_add(rest.len()) <= max_bytes,
+            "expanded request field exceeds the supported size"
+        );
+        output.push_str(rest);
+        Ok(output)
+    }
+}
+
+fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.'))
+}
+
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NamedRequest {
+    pub name: String,
+    pub request: Request,
+}
+
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Collection {
+    pub requests: Vec<NamedRequest>,
+}
+
+impl Collection {
+    pub fn load(path: impl AsRef<Path>) -> Result<Self> {
+        let collection: Self = read_project(path.as_ref())?;
+        collection.validate_names()?;
+        Ok(collection)
+    }
+
+    pub fn save(&self, path: impl AsRef<Path>) -> Result<()> {
+        self.validate_names()?;
+        for item in &self.requests {
+            validate_template(&item.request).with_context(|| format!("request {:?}", item.name))?;
+        }
+        let path = path.as_ref();
+        let parent = path
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let mut staged = tempfile::NamedTempFile::new_in(parent)
+            .context("could not stage the collection file")?;
+        {
+            let mut writer = BufWriter::new(staged.as_file_mut());
+            serde_json::to_writer_pretty(&mut writer, self)
+                .context("could not serialize the collection")?;
+            writeln!(writer)?;
+            writer.flush()?;
+        }
+        ensure!(
+            staged.as_file().metadata()?.len() <= MAX_PROJECT_BYTES as u64,
+            "collection exceeds the supported size"
+        );
+        staged
+            .persist(path)
+            .map_err(|error| error.error)
+            .with_context(|| format!("could not save {}", path.display()))?;
+        Ok(())
+    }
+
+    fn validate_names(&self) -> Result<()> {
+        let mut names = BTreeSet::new();
+        for item in &self.requests {
+            ensure!(
+                !item.name.trim().is_empty(),
+                "collection request names must not be empty"
+            );
+            ensure!(
+                names.insert(&item.name),
+                "duplicate collection request name {:?}",
+                item.name
+            );
+        }
+        Ok(())
+    }
+}
+
+fn read_project<T: DeserializeOwned>(path: &Path) -> Result<T> {
+    let file = File::open(path).with_context(|| format!("could not open {}", path.display()))?;
+    let mut bytes = Vec::new();
+    file.take(MAX_PROJECT_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .with_context(|| format!("could not read {}", path.display()))?;
+    ensure!(
+        bytes.len() <= MAX_PROJECT_BYTES,
+        "{} exceeds the supported file size",
+        path.display()
+    );
+    serde_json::from_slice(&bytes).with_context(|| format!("invalid JSON in {}", path.display()))
+}
+
+fn validate_template(request: &Request) -> Result<()> {
+    for pair in request.headers.iter().chain(&request.query) {
+        if credential_field(&pair.name) && !reference_value(&pair.value) {
+            bail!(
+                "replace the literal credential in {:?} with a variable placeholder before saving",
+                pair.name
+            );
+        }
+    }
+    // Treat a template such as {{BASE_URL}}/v1 as a relative path when checking its query.
+    let parsed = Url::parse(&request.url)
+        .or_else(|_| Url::parse(&format!("https://template.invalid/{}", request.url)));
+    if let Ok(url) = parsed {
+        ensure!(
+            url.username().is_empty() && url.password().is_none(),
+            "remove URL credentials and use an Auth variable before saving"
+        );
+        for (name, value) in url.query_pairs() {
+            if credential_field(&name) && !reference_value(&value) {
+                bail!(
+                    "replace the literal credential in query parameter {name:?} with a variable placeholder before saving"
+                );
+            }
+        }
+    }
+    // URL syntax can be incomplete while editing a template; userinfo in an authority still
+    // needs to be removed before the template is exported.
+    if let Some((_, address)) = request.url.split_once("://") {
+        let authority = address.split(['/', '?', '#']).next().unwrap_or_default();
+        ensure!(
+            !authority.contains('@'),
+            "remove URL credentials and use an Auth variable before saving"
+        );
+    }
+    Ok(())
+}
+
+fn reference_value(value: &str) -> bool {
+    let value = value.trim();
+    let value = value
+        .strip_prefix("Bearer ")
+        .or_else(|| value.strip_prefix("Basic "))
+        .unwrap_or(value);
+    value
+        .strip_prefix("{{")
+        .and_then(|value| value.strip_suffix("}}"))
+        .is_some_and(|name| valid_name(name.trim()))
+}
+
+fn credential_field(name: &str) -> bool {
+    let name = name.trim().to_ascii_lowercase().replace('_', "-");
+    matches!(
+        name.as_str(),
+        "authorization"
+            | "proxy-authorization"
+            | "cookie"
+            | "set-cookie"
+            | "key"
+            | "token"
+            | "password"
+            | "secret"
+    ) || [
+        "api-key",
+        "access-token",
+        "auth-token",
+        "refresh-token",
+        "client-secret",
+    ]
+    .iter()
+    .any(|suffix| {
+        name == *suffix
+            || name
+                .strip_suffix(suffix)
+                .is_some_and(|prefix| prefix.ends_with('-'))
+    })
+}

@@ -1,0 +1,67 @@
+# ApiWiz
+
+Build HTTP requests, inspect responses, and rerun named requests from a collection. ApiWiz is an open-source desktop app and CLI from [BatchRouter](https://batchrouter.com).
+
+[Product site](https://batchrouter.github.io/ApiWiz/) · [Downloads](https://github.com/BatchRouter/ApiWiz/releases) · [Documentation](https://batchrouter.github.io/DocWiz/apiwiz/)
+
+## Install
+
+Download your installer or portable package from the [v0.1.0 release](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.1.0). Run the installer from its download directory.
+
+| Platform | Shell | Command |
+| --- | --- | --- |
+| Windows x64 | PowerShell | `./install.ps1 v0.1.0` |
+| Linux x64 | POSIX shell | `sh ./install.sh v0.1.0` |
+| macOS Intel or Apple Silicon | POSIX shell | `sh ./install.sh v0.1.0` |
+
+The Windows installer uses `%LOCALAPPDATA%\ApiWiz` and creates a Start Menu shortcut. Linux and macOS put the CLI entry in `${XDG_BIN_HOME:-$HOME/.local/bin}`. The macOS installer places `ApiWiz.app` in `~/Applications`. Add the CLI directory to `PATH` and run `apiwiz --version` to verify it. Launch the desktop app with `apiwiz` or open the app bundle on macOS. The Linux GUI needs OpenGL and an X11 or Wayland desktop session.
+
+## Quick start
+
+Save a `status.json` file containing `{"ok":true}` in a scratch directory. From that directory, use Python 3 to start a local test server.
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+In a second terminal, send a GET request and read the status, headers, and body as JSON.
+
+```sh
+apiwiz GET http://127.0.0.1:8000/status.json --json
+```
+
+Open the desktop app with `apiwiz` to build the same request and inspect the response.
+
+## Features
+
+- Set the method, URL, query parameters, headers, and body. Use plain text, JSON, or a request body stored in a file.
+- Read HTTP status, headers, and body. The CLI reports any received HTTP status, including 4xx or 5xx. Request failures and CLI usage errors use a nonzero exit status.
+- Save reusable requests in JSON collections. Supply template variables with `--env`, or expose individual process variables with `--allow-env VAR`. For a direct request, bearer and Basic auth flags name the variables that provide credentials.
+- Bound requests with a timeout and a maximum captured body size. TLS certificates are verified. Redirect responses are shown to the caller.
+
+The [ApiWiz guide](https://batchrouter.github.io/DocWiz/apiwiz/) covers request options, collection files, and environment variables.
+
+## Research and benchmarks
+
+With a local test server, the quick-start request and the same request run from a named collection both returned HTTP 200 and `{"ok":true}`. A request to a missing path returned HTTP 404. Run the test suite to verify request construction, response parsing, and collection handling on your platform.
+
+## Build from source
+
+Use Rust 1.92 or newer and your platform's native build tools. The [native release workflow](.github/workflows/native-release.yml) lists the Mesa, X11, and Wayland packages used by the Ubuntu desktop build. Build and verify from this repository.
+
+```sh
+cargo build --locked --release
+cargo fmt --all -- --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+```
+
+For a CLI-only binary, run `cargo build --locked --release --no-default-features`.
+
+## The Wiz family
+
+ApiWiz sends HTTP requests. [McpWiz](https://github.com/BatchRouter/McpWiz) connects MCP clients to the Wiz suite. Browse the [StartWiz catalog](https://batchrouter.github.io/StartWiz/) or build the tools with the [CoreWiz workspace](https://github.com/BatchRouter/CoreWiz).
+
+## License
+
+[Apache License 2.0](LICENSE).

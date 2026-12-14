@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=ApiWiz
+Comment=Build and send HTTP requests
+Exec=apiwiz
+Terminal=false
+Categories=Development;Network;
