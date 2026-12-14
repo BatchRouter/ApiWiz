@@ -36,7 +36,7 @@ Open the desktop app with `apiwiz` to build the same request and inspect the res
 
 - Set the method, URL, query parameters, headers, and body. Use plain text, JSON, or a request body stored in a file.
 - Read HTTP status, headers, and body. The CLI reports any received HTTP status, including 4xx or 5xx. Request failures and CLI usage errors use a nonzero exit status.
-- Save reusable requests in JSON collections. Switch environments by using an environment file for substitutions, and read bearer and Basic credentials from environment variables.
+- Save reusable requests in JSON collections. Supply template variables with `--env`, or expose individual process variables with `--allow-env VAR`. For a direct request, bearer and Basic auth flags name the variables that provide credentials.
 - Bound requests with a timeout and a maximum captured body size. TLS certificates are verified. Redirect responses are shown to the caller.
 
 The [ApiWiz guide](https://batchrouter.github.io/DocWiz/apiwiz/) covers request options, collection files, and environment variables.
@@ -47,7 +47,7 @@ With a local test server, the quick-start request and the same request run from 
 
 ## Build from source
 
-Use Rust 1.92 or newer and your platform's native build tools. Build and verify from this repository.
+Use Rust 1.92 or newer and your platform's native build tools. The [native release workflow](.github/workflows/native-release.yml) lists the Mesa, X11, and Wayland packages used by the Ubuntu desktop build. Build and verify from this repository.
 
 ```sh
 cargo build --locked --release
