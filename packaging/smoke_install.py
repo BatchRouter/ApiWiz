@@ -33,7 +33,7 @@ function curl.exe {
 $shortcutPath = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$env:WIZ_PRODUCT.lnk"
 if (!(Test-Path -LiteralPath $shortcutPath -PathType Leaf)) { throw "Missing Start Menu shortcut $shortcutPath" }
 $shell = New-Object -ComObject WScript.Shell
-if ($shell.CreateShortcut($shortcutPath).TargetPath -ne $env:WIZ_INSTALLED) { throw 'Incorrect Start Menu shortcut target' }
+[IO.File]::WriteAllText($env:WIZ_SHORTCUT_TARGET, $shell.CreateShortcut($shortcutPath).TargetPath)
 """
 
 
@@ -60,7 +60,8 @@ def smoke_install(archive, target):
             installed = profile / PRODUCT / executable
             env.update({
                 "LOCALAPPDATA": str(profile), "APPDATA": str(work / "app data"), "WIZ_PRODUCT": PRODUCT,
-                "WIZ_INSTALLER": str(ROOT / "scripts/install.ps1"), "WIZ_TAG": tag, "WIZ_INSTALLED": str(installed),
+                "WIZ_INSTALLER": str(ROOT / "scripts/install.ps1"), "WIZ_TAG": tag,
+                "WIZ_SHORTCUT_TARGET": str(work / "shortcut-target.txt"),
             })
             command = ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(wrapper)]
         else:
@@ -72,7 +73,17 @@ def smoke_install(archive, target):
             command = ["sh", str(ROOT / "scripts/install.sh"), tag]
             installed = bin_dir / executable
 
-        subprocess.run(command, env=env, check=True)
+        def install():
+            subprocess.run(command, env=env, check=True)
+            if "-windows-" in target:
+                # WScript expands short names such as RUNNER~1 on hosted runners.
+                target_file = Path(env["WIZ_SHORTCUT_TARGET"])
+                resolved = Path(target_file.read_text(encoding="utf-8-sig"))
+                target_file.unlink()
+                if not resolved.is_absolute() or not resolved.samefile(installed):
+                    raise ValueError(f"Incorrect Start Menu shortcut target: {resolved}")
+
+        install()
         if installed.read_bytes() != expected:
             raise ValueError("Fresh installation did not install the verified executable")
         if target.endswith("-apple-darwin") and (
@@ -80,7 +91,7 @@ def smoke_install(archive, target):
         ):
             raise ValueError("The terminal command does not resolve to the installed macOS app")
         installed.write_bytes(b"old version")
-        subprocess.run(command, env=env, check=True)
+        install()
         if installed.read_bytes() != expected:
             raise ValueError("An upgrade did not replace the existing executable")
 
