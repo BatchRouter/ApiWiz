@@ -43,7 +43,7 @@ The [ApiWiz guide](https://batchrouter.github.io/DocWiz/apiwiz/) covers request 
 
 ## Research and benchmarks
 
-The local server in the quick start serves a fixed JSON response. Build and run the test suite to verify request construction, response parsing, and collection handling on your platform.
+With a local test server, the quick-start request and the same request run from a named collection both returned HTTP 200 and `{"ok":true}`. A request to a missing path returned HTTP 404. Run the test suite to verify request construction, response parsing, and collection handling on your platform.
 
 ## Build from source
 
