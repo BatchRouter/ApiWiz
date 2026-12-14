@@ -110,8 +110,10 @@ fn settings_shortcuts_and_search_work_at_compact_width() {
 
 #[test]
 fn editor_validates_named_fields_and_preserves_values() {
-    let mut request = apiwiz::Request::default();
-    request.url = " http://127.0.0.1/ ".into();
+    let mut request = apiwiz::Request {
+        url: " http://127.0.0.1/ ".into(),
+        ..Default::default()
+    };
     request.query.push(Header {
         name: " term ".into(),
         value: " do not trim ".into(),
@@ -151,6 +153,7 @@ fn sends_a_real_request_off_the_ui_thread_and_renders_the_response() {
                 Err(error) => panic!("fixture could not accept request: {error}"),
             }
         };
+        connection.set_nonblocking(false).unwrap();
         connection
             .set_read_timeout(Some(Duration::from_secs(2)))
             .unwrap();
