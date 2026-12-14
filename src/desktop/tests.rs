@@ -5,7 +5,12 @@ use std::time::{Duration, Instant};
 use apiwiz::Header;
 use eframe::egui;
 
-use super::{App, request};
+use super::{App, PRODUCT, request};
+
+fn test_app(context: &egui::Context) -> App {
+    wiz_ui::configure_product_local(context, PRODUCT);
+    App::new()
+}
 
 fn draw(
     app: &mut App,
@@ -53,7 +58,7 @@ fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
 #[test]
 fn desktop_keeps_request_controls_visible_with_and_without_sidebar() {
     let context = egui::Context::default();
-    let mut app = App::new(&context);
+    let mut app = test_app(&context);
     for (width, collection_label) in [(1100.0, "Collection"), (550.0, "Collections")] {
         let output = draw(&mut app, &context, width, egui::Modifiers::NONE, Vec::new());
         for label in [
@@ -73,7 +78,7 @@ fn desktop_keeps_request_controls_visible_with_and_without_sidebar() {
 #[test]
 fn settings_shortcuts_and_search_work_at_compact_width() {
     let context = egui::Context::default();
-    let mut app = App::new(&context);
+    let mut app = test_app(&context);
     let command = egui::Modifiers::COMMAND;
     draw(
         &mut app,
@@ -177,7 +182,7 @@ fn sends_a_real_request_off_the_ui_thread_and_renders_the_response() {
     });
 
     let context = egui::Context::default();
-    let mut app = App::new(&context);
+    let mut app = test_app(&context);
     app.draft.url = format!("http://{address}/ping");
     app.draft.query.push(Header {
         name: "tag".into(),
