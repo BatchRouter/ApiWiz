@@ -34,7 +34,10 @@ pub fn run() -> eframe::Result<()> {
     eframe::run_native(
         "ApiWiz",
         options,
-        Box::new(|creation| Ok(Box::new(App::new(&creation.egui_ctx)))),
+        Box::new(|creation| {
+            wiz_ui::configure_product(&creation.egui_ctx, PRODUCT);
+            Ok(Box::new(App::new()))
+        }),
     )
 }
 
@@ -64,8 +67,7 @@ struct Pending {
 }
 
 impl App {
-    fn new(context: &egui::Context) -> Self {
-        wiz_ui::configure_product(context, PRODUCT);
+    fn new() -> Self {
         Self {
             draft: Request::default(),
             request_tab: RequestTab::Params,
