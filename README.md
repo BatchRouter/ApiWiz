@@ -1,20 +1,42 @@
-# ApiWiz
+<h1><img src=".github/wiz-mark.svg" width="42" height="42" alt=""> ApiWiz</h1>
 
-Build HTTP requests, inspect responses, and rerun named requests from a collection. ApiWiz is an open-source desktop app and CLI from [BatchRouter](https://batchrouter.com).
-
-[Product site](https://batchrouter.github.io/ApiWiz/) · [Downloads](https://github.com/BatchRouter/ApiWiz/releases) · [Documentation](https://batchrouter.github.io/DocWiz/apiwiz/)
+Send an HTTP request, read the response, and keep the calls you’ll want to run again.
 
 ## Install
 
-Download your installer or portable package from the [v0.1.0 release](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.1.0). Run the installer from its download directory.
+**Windows x64 · PowerShell with [Scoop](https://scoop.sh/)**
 
-| Platform | Shell | Command |
-| --- | --- | --- |
-| Windows x64 | PowerShell | `./install.ps1 v0.1.0` |
-| Linux x64 | POSIX shell | `sh ./install.sh v0.1.0` |
-| macOS Intel or Apple Silicon | POSIX shell | `sh ./install.sh v0.1.0` |
+```powershell
+scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket/apiwiz.json
+```
+
+**macOS Intel or Apple Silicon and Linux x64 · Terminal**
+
+```sh
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/ApiWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.1.0
+```
+
+The commands install v0.1.0 and verify the downloaded archives. Get an installer or portable package from [Releases](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.1.0) if you prefer a manual download. The Windows location and shortcut below apply to the standalone installer.
+
+<details>
+<summary>Standalone Windows installer and app locations</summary>
+
+Download and run the standalone Windows installer from a folder where you can save the script. [Read the installer](https://batchrouter.github.io/ApiWiz/install.ps1).
+
+```powershell
+Invoke-WebRequest 'https://batchrouter.github.io/ApiWiz/install.ps1' -UseBasicParsing -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.1.0
+```
 
 The Windows installer uses `%LOCALAPPDATA%\ApiWiz` and creates a Start Menu shortcut. Linux and macOS put the CLI entry in `${XDG_BIN_HOME:-$HOME/.local/bin}`. The macOS installer places `ApiWiz.app` in `~/Applications`. Add the CLI directory to `PATH` and run `apiwiz --version` to verify it. Launch the desktop app with `apiwiz` or open the app bundle on macOS. The Linux GUI needs OpenGL and an X11 or Wayland desktop session.
+
+</details>
+
+[Website](https://batchrouter.github.io/ApiWiz/) · [Downloads](https://github.com/BatchRouter/ApiWiz/releases) · [Docs](https://batchrouter.github.io/DocWiz/apiwiz/) · [Contribute](CONTRIBUTING.md)
+
+![HTTP method, URL, and request fields beside response status, headers, and body](docs/assets/app-preview.svg)
+
+Illustrated preview of an HTTP request with its response.
 
 ## Quick start
 

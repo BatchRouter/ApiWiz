@@ -138,3 +138,10 @@ th { font-weight: 670; }
   .hero-grid { align-items: start; }
   h1 { max-width: 16ch; }
 }
+
+.app-preview { min-width: 0; margin: 0; }
+.app-preview > a { display: block; border-radius: 2.5% / 4%; box-shadow: 0 1.4rem 3.2rem #0004; }
+.app-preview img { width: 100%; height: auto; display: block; }
+.app-preview figcaption { display: flex; justify-content: space-between; gap: .35rem 1rem; flex-wrap: wrap; margin-top: .65rem; color: var(--muted); font-size: .85rem; }
+.app-preview figcaption a { font-weight: 600; color: var(--accent); }
+#usage > .terminal { margin: 1.5rem 0; max-width: 48rem; }
