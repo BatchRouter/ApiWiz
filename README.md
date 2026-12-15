@@ -34,6 +34,8 @@ Open the desktop app with `apiwiz` to build the same request and inspect the res
 
 ## Features
 
+The desktop app follows the palette selected in [ShellWiz](https://github.com/BatchRouter/ShellWiz) under **Personalization → Themes**. Changes apply while the app is open. Without a shared preference, or with **Use each app’s original colors** enabled, ApiWiz uses its own palette.
+
 - Set the method, URL, query parameters, headers, and body. Use plain text, JSON, or a request body stored in a file.
 - Read HTTP status, headers, and body. The CLI reports any received HTTP status, including 4xx or 5xx. Request failures and CLI usage errors use a nonzero exit status.
 - Save reusable requests in JSON collections. Supply template variables with `--env`, or expose individual process variables with `--allow-env VAR`. For a direct request, bearer and Basic auth flags name the variables that provide credentials.
