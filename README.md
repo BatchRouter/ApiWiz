@@ -1,6 +1,6 @@
-<h1><img src=".github/wiz-mark.svg" width="42" height="42" alt=""> ApiWiz</h1>
-
-Send an HTTP request, read the response, and keep the calls you’ll want to run again.
+<p align="center"><img src=".github/wiz-mark.svg" width="96" height="96" alt=""></p>
+<h1 align="center">ApiWiz</h1>
+<p align="center">Send an HTTP request, read the response, and keep the calls you’ll want to run again.</p>
 
 ## Install
 

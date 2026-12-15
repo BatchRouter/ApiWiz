@@ -1,15 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <defs>
-    <linearGradient id="apiwiz-tile" x1="6" y1="3" x2="53" y2="62" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#a3edf2"/>
-      <stop offset=".52" stop-color="#73e3ec"/>
-      <stop offset="1" stop-color="#65c7cf"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#apiwiz-tile)"/>
-  <rect x="3" y="3" width="58" height="58" rx="14" fill="none" stroke="#fff" stroke-opacity=".33"/>
-  <g color="#101c20" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M16 24h31m-7-7 7 7-7 7"/>
-    <path d="M48 40H17m7-7-7 7 7 7"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><path fill="#213960" d="M2 9a4 4 0 0 1 4-4h13v9H6a4 4 0 0 1-4-4Zm28 13a5 5 0 0 1-5 5H13v-9h12a5 5 0 0 1 5 4Z"/><path fill="#427AED" d="M2 9a4 4 0 0 1 4-4h13v3H2Zm11 15h12a5 5 0 0 0 5-3v1a5 5 0 0 1-5 5H13Z"/><path fill="#FA645B" d="M16 3.8a1.8 1.8 0 0 1 2.9-1.4l9.1 6a1.8 1.8 0 0 1 0 3l-9.1 6a1.8 1.8 0 0 1-2.9-1.5v-2.2H9a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h7Z"/><path fill="#FF9FA3" d="M16 3.8a1.8 1.8 0 0 1 2.9-1.4l9.1 6a1.8 1.8 0 0 1 .8 1.6H7V8.7a2 2 0 0 1 2-2h7Z"/><path fill="#16ACAB" d="M16 28.2a1.8 1.8 0 0 1-2.9 1.4l-9.1-6a1.8 1.8 0 0 1 0-3l9.1-6a1.8 1.8 0 0 1 2.9 1.5v2.2h7a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-7Z"/><path fill="#6BE4BD" d="m4 20.6 9.1-6a1.8 1.8 0 0 1 2.9 1.5v2.2h7a2 2 0 0 1 2 2v1.5H3.2a1.8 1.8 0 0 1 .8-1.2Z"/></svg>
