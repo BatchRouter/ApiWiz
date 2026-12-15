@@ -81,8 +81,14 @@
       <div class="hero-copy">
         <h1 id="page-title">Send requests. See responses.</h1>
         <p>Build HTTP requests, inspect responses, and run named collections. Use the desktop app or the command line on Windows, macOS and Linux.</p>
+        <div class="ewz-panel">
+          <a class="button button-primary ewz-download" href="https://github.com/BatchRouter/StartWiz/releases/latest/download/ApiWiz-Setup.ewz">Download universal installer <span class="ewz-extension">.ewz</span></a>
+          <p class="ewz-platforms">Windows x64 · macOS Intel and Apple Silicon · Linux x64</p>
+          <p>Open the file with <a href="https://github.com/BatchRouter/ExeWiz">ExeWiz</a>. StartWiz opens with ApiWiz selected and downloads it after you confirm. The ExeWiz preview runs on Windows and Linux x64. For macOS or ARM64, use the native downloads below.</p>
+          <p><a href="https://github.com/BatchRouter/StartWiz/releases/latest/download/SHA256SUMS">Installer SHA-256 checksums</a></p>
+        </div>
         <div class="actions">
-          <a class="button button-primary" href="#install">Install ApiWiz</a>
+          <a class="ewz-alternative" href="#install">Native installers</a>
           <a class="button" href="#usage">See commands</a>
         </div>
       </div>
@@ -144,29 +150,35 @@
     </section>
     <section class="section" id="install" aria-labelledby="install-title">
       <h2 id="install-title">Install ApiWiz</h2>
-      <p>ApiWiz v0.1.3 provides portable builds for Windows, macOS and Linux. The installers verify the release archive against the SHA-256 manifest.</p>
+      <p>ApiWiz v0.1.4 provides portable builds for Windows, macOS and Linux. The installers verify the release archive against the SHA-256 manifest.</p>
+      <div class="ewz-panel">
+        <a class="button button-primary ewz-download" href="https://github.com/BatchRouter/StartWiz/releases/latest/download/ApiWiz-Setup.ewz">Download universal installer <span class="ewz-extension">.ewz</span></a>
+        <p class="ewz-platforms">Windows x64 · macOS Intel and Apple Silicon · Linux x64</p>
+        <p>Open the file with <a href="https://github.com/BatchRouter/ExeWiz">ExeWiz</a>. StartWiz opens with ApiWiz selected and downloads it after you confirm. The ExeWiz preview runs on Windows and Linux x64. For macOS or ARM64, use the native downloads below.</p>
+        <p><a href="https://github.com/BatchRouter/StartWiz/releases/latest/download/SHA256SUMS">Installer SHA-256 checksums</a></p>
+      </div>
       <div class="install-grid">
         <article class="install-card">
           <h3>Windows x64</h3>
           <p>Run in 64-bit PowerShell.</p>
-          <pre tabindex="0"><code>Invoke-WebRequest "https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.3/install.ps1" -OutFile install.ps1
-./install.ps1 v0.1.3</code></pre>
+          <pre tabindex="0"><code>Invoke-WebRequest "https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/install.ps1" -OutFile install.ps1
+./install.ps1 v0.1.4</code></pre>
         </article>
         <article class="install-card">
           <h3>macOS and Linux</h3>
           <p>Run in a POSIX shell with curl. macOS supports Intel and Apple Silicon. Linux packages target x86-64 with glibc.</p>
-          <pre tabindex="0"><code>curl -fLO https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.3/install.sh
-sh ./install.sh v0.1.3</code></pre>
+          <pre tabindex="0"><code>curl -fLO https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/install.sh
+sh ./install.sh v0.1.4</code></pre>
         </article>
       </div>
       <p>Add <code>%LOCALAPPDATA%\ApiWiz</code> on Windows or <code>${XDG_BIN_HOME:-$HOME/.local/bin}</code> on macOS and Linux to your <code>PATH</code> to use <code>apiwiz</code> by name. Run <code>apiwiz --version</code> after installing. The macOS installer places the app in <code>~/Applications</code>.</p>
       <h3 class="notes">Portable archives</h3>
       <ul class="downloads" role="list">
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.3/apiwiz-0.1.3-x86_64-pc-windows-msvc.zip">Windows x64 ZIP</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.3/apiwiz-0.1.3-x86_64-unknown-linux-gnu.tar.gz">Linux x64 tar.gz</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.3/apiwiz-0.1.3-aarch64-apple-darwin.tar.gz">macOS Apple Silicon tar.gz</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.3/apiwiz-0.1.3-x86_64-apple-darwin.tar.gz">macOS Intel tar.gz</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.3/SHA256SUMS">SHA256SUMS</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/apiwiz-0.1.4-x86_64-pc-windows-msvc.zip">Windows x64 ZIP</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/apiwiz-0.1.4-x86_64-unknown-linux-gnu.tar.gz">Linux x64 tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/apiwiz-0.1.4-aarch64-apple-darwin.tar.gz">macOS Apple Silicon tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/apiwiz-0.1.4-x86_64-apple-darwin.tar.gz">macOS Intel tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/SHA256SUMS">SHA256SUMS</a></li>
       </ul>
       <p>Open the Mac app bundle in Finder or run the Windows or Linux executable. To make changes, <a href="https://github.com/BatchRouter/ApiWiz#build-from-source">build ApiWiz from source</a>.</p>
     </section>
