@@ -42,12 +42,20 @@ pub fn run() -> eframe::Result<()> {
         options,
         Box::new(|creation| {
             wiz_ui::configure_product(&creation.egui_ctx, PRODUCT);
-            Ok(Box::new(App::new()))
+            let app = App::new();
+            #[cfg(windows)]
+            let app = App {
+                window_border: wiz_ui::WindowBorder::install(creation),
+                ..app
+            };
+            Ok(Box::new(app))
         }),
     )
 }
 
 struct App {
+    #[cfg(windows)]
+    window_border: Option<wiz_ui::WindowBorder>,
     draft: Request,
     request_tab: RequestTab,
     environment: Vec<Field>,
@@ -75,6 +83,8 @@ struct Pending {
 impl App {
     fn new() -> Self {
         Self {
+            #[cfg(windows)]
+            window_border: None,
             draft: Request::default(),
             request_tab: RequestTab::Params,
             environment: Vec::new(),
@@ -252,6 +262,10 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.draw(ui);
+        #[cfg(windows)]
+        if let Some(border) = &mut self.window_border {
+            border.update(ui.ctx());
+        }
     }
 }
 
