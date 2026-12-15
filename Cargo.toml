@@ -1,6 +1,6 @@
 [package]
 name = "apiwiz"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 rust-version = "1.92"
 description = "A local HTTP API client for desktop and terminal"
@@ -26,7 +26,7 @@ rfd = { version = "0.17.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
-wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "98a90d9d38b3e7ae92e9092ec68c0cbffda9acd0", optional = true }
+wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "f94ec10e1997fcc1761ece303c0a53abfaa4f96d", optional = true }
 
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["ring"] }

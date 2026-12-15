@@ -25,8 +25,14 @@ const OK_TONE: egui::Color32 = egui::Color32::from_rgb(127, 229, 174);
 const AMBER: egui::Color32 = egui::Color32::from_rgb(255, 202, 124);
 
 pub fn run() -> eframe::Result<()> {
+    let pixels: &[u8; 64 * 64 * 4] = include_bytes!("../assets/apiwiz.rgba");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(egui::IconData {
+                rgba: pixels.to_vec(),
+                width: 64,
+                height: 64,
+            })
             .with_inner_size([1130.0, 790.0])
             .with_min_inner_size([540.0, 480.0]),
         ..Default::default()
