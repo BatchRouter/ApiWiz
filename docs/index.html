@@ -67,10 +67,10 @@
       <span>ApiWiz</span>
     </a>
     <div class="wiz-nav-links">
-      <a href="https://batchrouter.github.io/StartWiz/#downloads">Wiz tools</a>
-      <a href="https://batchrouter.github.io/DocWiz/apiwiz/">Docs</a>
-      <a href="https://github.com/BatchRouter/ApiWiz">GitHub</a>
-      <a class="wiz-action" href="#install">Install</a>
+      <a href="https://batchrouter.github.io/StartWiz/#downloads"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" data-wiz-nav-icon="windows-tools" aria-hidden="true" focusable="false" style="flex:none;margin-inline-end:.375rem;vertical-align:middle" viewBox="0 0 32 32"><path d="M10 10V7Q10 5 12 5H20Q22 5 22 7V10" fill="none" stroke="#839DBD" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><rect x="2" y="9" width="28" height="19" rx="4" fill="#D63F56"/><rect x="2" y="9" width="28" height="10" rx="3" fill="#FA645B"/><rect x="7" y="16" width="5" height="6" rx="1.5" fill="#FFE375"/><rect x="20" y="16" width="5" height="6" rx="1.5" fill="#FFE375"/></svg>Wiz tools</a>
+      <a href="https://batchrouter.github.io/DocWiz/apiwiz/"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" data-wiz-nav-icon="file-document" aria-hidden="true" focusable="false" style="flex:none;margin-inline-end:.375rem;vertical-align:middle" viewBox="0 0 32 32"><path fill="#213960" d="M8 3h12l7 7v16a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path fill="#427AED" d="M8 3h12l7 7v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path fill="#73C6FF" d="M20 3l7 7h-5a2 2 0 0 1-2-2Z"/><rect x="8" y="12" width="16" height="12.5" rx="2" fill="#F7FBFF"/><rect x="11" y="15" width="10" height="1.7" rx="0.85" fill="#427AED"/><rect x="11" y="18.5" width="6" height="1.7" rx="0.85" fill="#427AED"/><rect x="11" y="22" width="8" height="1.4" rx="0.7" fill="#C0D4E9"/></svg>Docs</a>
+      <a href="https://github.com/BatchRouter/ApiWiz"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" data-wiz-nav-icon="file-code" aria-hidden="true" focusable="false" style="flex:none;margin-inline-end:.375rem;vertical-align:middle" viewBox="0 0 32 32"><path fill="#839DBD" d="M8 3h12l7 7v16a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path fill="#335581" d="M8 3h12l7 7v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path fill="#73C6FF" d="M20 3l7 7h-5a2 2 0 0 1-2-2Z"/><path d="m12 14-4 4 4 4m8-8 4 4-4 4m-2.5-9-3 10" fill="none" stroke="#6BE4BD" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>GitHub</a>
+      <a class="wiz-action" href="#install"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" data-wiz-nav-icon="file-installer" aria-hidden="true" focusable="false" style="flex:none;margin-inline-end:.375rem;vertical-align:middle" viewBox="0 0 32 32"><path fill="#F78943" d="M8 3h12l7 7v16a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path fill="#FFF3D6" d="M8 3h12l7 7v14a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z"/><path fill="#FFE375" d="M20 3l7 7h-5a2 2 0 0 1-2-2Z"/><path fill="#FFE375" d="m7.4 19 8.6-4 8.6 4-8.6 4Z"/><path fill="#F78943" d="m7.4 19 8.6 4v6l-8.6-4Zm8.6 4 8.6-4v6l-8.6 4Z"/><polygon points="16,23 24.6,19 24.6,25 16,29" fill="#FA645B"/><path d="M16 10v9m-3-3 3 3 3-3" fill="none" stroke="#213960" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Install</a>
     </div>
   </nav>
 </header>
@@ -105,7 +105,7 @@
       <h2 id="usage-title">Send a request with ApiWiz</h2>
       <figure class="terminal" aria-label="Example ApiWiz request and representative status response">
         <figcaption>GET a local JSON file</figcaption>
-        <pre tabindex="0"><code><span class="prompt">$</span> apiwiz GET http://127.0.0.1:8000/status.json
+        <pre tabindex="0"><code><span class="prompt">$</span> awz GET http://127.0.0.1:8000/status.json
 
 <mark>HTTP 200</mark> · 4 ms · 11 bytes
 {
@@ -121,15 +121,15 @@
         <article class="example">
           <h3>Read a JSON report</h3>
           <p>In a second terminal, call the example endpoint. Read the status, headers, body, and elapsed time.</p>
-          <pre tabindex="0"><code>apiwiz GET http://127.0.0.1:8000/status.json --json</code></pre>
+          <pre tabindex="0"><code>awz GET http://127.0.0.1:8000/status.json --json</code></pre>
         </article>
         <article class="example">
           <h3>Reuse a named request</h3>
           <p>Save requests in a collection, then use an environment file to supply values such as the base URL.</p>
-          <pre tabindex="0"><code>apiwiz run collection.json example --env local.json --json</code></pre>
+          <pre tabindex="0"><code>awz run collection.json example --env local.json --json</code></pre>
         </article>
       </div>
-      <p><a href="https://batchrouter.github.io/DocWiz/apiwiz/">ApiWiz command reference</a></p>
+      <p>Run <code>awz desktop</code> to build requests and inspect responses in the app. The <code>apiwiz</code> command and <code>gui</code> subcommand still work. <a href="https://batchrouter.github.io/DocWiz/apiwiz/">ApiWiz command reference</a></p>
     </section>
     <section class="section" aria-labelledby="feature-title">
       <h2 id="feature-title">Build and repeat HTTP requests</h2>
@@ -150,7 +150,7 @@
     </section>
     <section class="section" id="install" aria-labelledby="install-title">
       <h2 id="install-title">Install ApiWiz</h2>
-      <p>ApiWiz v0.1.4 provides portable builds for Windows, macOS and Linux. The installers verify the release archive against the SHA-256 manifest.</p>
+      <p>ApiWiz v0.2.0 provides portable builds for Windows, macOS and Linux. The installers verify the release archive against the SHA-256 manifest.</p>
       <div class="ewz-panel">
         <a class="button button-primary ewz-download" href="https://github.com/BatchRouter/StartWiz/releases/latest/download/ApiWiz-Setup.ewz">Download universal installer <span class="ewz-extension">.ewz</span></a>
         <p class="ewz-platforms">Windows x64 · macOS Intel and Apple Silicon · Linux x64</p>
@@ -161,24 +161,24 @@
         <article class="install-card">
           <h3>Windows x64</h3>
           <p>Run in 64-bit PowerShell.</p>
-          <pre tabindex="0"><code>Invoke-WebRequest "https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/install.ps1" -OutFile install.ps1
-./install.ps1 v0.1.4</code></pre>
+          <pre tabindex="0"><code>Invoke-WebRequest "https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/install.ps1" -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 v0.2.0</code></pre>
         </article>
         <article class="install-card">
           <h3>macOS and Linux</h3>
           <p>Run in a POSIX shell with curl. macOS supports Intel and Apple Silicon. Linux packages target x86-64 with glibc.</p>
-          <pre tabindex="0"><code>curl -fLO https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/install.sh
-sh ./install.sh v0.1.4</code></pre>
+          <pre tabindex="0"><code>curl -fLO https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/install.sh
+sh ./install.sh v0.2.0</code></pre>
         </article>
       </div>
-      <p>Add <code>%LOCALAPPDATA%\ApiWiz</code> on Windows or <code>${XDG_BIN_HOME:-$HOME/.local/bin}</code> on macOS and Linux to your <code>PATH</code> to use <code>apiwiz</code> by name. Run <code>apiwiz --version</code> after installing. The macOS installer places the app in <code>~/Applications</code>.</p>
+      <p>Add <code>%LOCALAPPDATA%\ApiWiz</code> on Windows or <code>${XDG_BIN_HOME:-$HOME/.local/bin}</code> on macOS and Linux to your <code>PATH</code> to use <code>awz</code> by name. Run <code>awz --version</code> after installing. The macOS installer places the app in <code>~/Applications</code>.</p>
       <h3 class="notes">Portable archives</h3>
       <ul class="downloads" role="list">
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/apiwiz-0.1.4-x86_64-pc-windows-msvc.zip">Windows x64 ZIP</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/apiwiz-0.1.4-x86_64-unknown-linux-gnu.tar.gz">Linux x64 tar.gz</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/apiwiz-0.1.4-aarch64-apple-darwin.tar.gz">macOS Apple Silicon tar.gz</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/apiwiz-0.1.4-x86_64-apple-darwin.tar.gz">macOS Intel tar.gz</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.1.4/SHA256SUMS">SHA256SUMS</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/apiwiz-0.2.0-x86_64-pc-windows-msvc.zip">Windows x64 ZIP</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/apiwiz-0.2.0-x86_64-unknown-linux-gnu.tar.gz">Linux x64 tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/apiwiz-0.2.0-aarch64-apple-darwin.tar.gz">macOS Apple Silicon tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/apiwiz-0.2.0-x86_64-apple-darwin.tar.gz">macOS Intel tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/SHA256SUMS">SHA256SUMS</a></li>
       </ul>
       <p>Open the Mac app bundle in Finder or run the Windows or Linux executable. To make changes, <a href="https://github.com/BatchRouter/ApiWiz#build-from-source">build ApiWiz from source</a>.</p>
     </section>

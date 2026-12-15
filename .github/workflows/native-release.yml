@@ -72,17 +72,24 @@ jobs:
           rustup component add rustfmt clippy
           cargo fmt --all -- --check
           cargo clippy --locked --all-targets --target "$RUST_TARGET" -- -D warnings
+      - name: Test the terminal-only build
+        if: runner.os == 'Linux'
+        run: cargo test --locked --release --no-default-features --target "$RUST_TARGET"
       - name: Test and build the native binary
         run: |
           cargo test --locked --release --all-targets --target "$RUST_TARGET"
-          cargo build --locked --release --bin apiwiz --target "$RUST_TARGET"
+          cargo build --locked --release --bin awz --target "$RUST_TARGET"
       - name: Open the Linux desktop application
         if: runner.os == 'Linux'
-        run: bash packaging/smoke_gui.sh "target/$RUST_TARGET/release/apiwiz"
+        run: |
+          binary="target/$RUST_TARGET/release/awz"
+          bash packaging/smoke_gui.sh "$binary" desktop
+          bash packaging/smoke_gui.sh "$binary"
+          bash packaging/smoke_gui.sh "$binary" gui
       - name: Build and verify the portable archive
         id: package
         run: |
-          binary="target/$RUST_TARGET/release/apiwiz"
+          binary="target/$RUST_TARGET/release/awz"
           if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
           archive="$(python -B packaging/release.py pack --target "$RUST_TARGET" --binary "$binary" --out target/dist)"
           python -B packaging/release.py smoke --target "$RUST_TARGET" "$archive"

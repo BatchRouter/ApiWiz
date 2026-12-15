@@ -21,22 +21,22 @@ scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket
 **macOS Intel or Apple Silicon and Linux x64 · Terminal**
 
 ```sh
-installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/ApiWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.1.4
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.0
 ```
 
-The commands install v0.1.4 and verify the downloaded archives. Get an installer or portable package from [Releases](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.1.4) if you prefer a manual download. The Windows location and shortcut below apply to the standalone installer.
+The commands install v0.2.0 and verify the downloaded archives. Get an installer or portable package from [Releases](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.2.0) if you prefer a manual download. The Windows location and shortcut below apply to the standalone installer.
 
 <details>
 <summary>Standalone Windows installer and app locations</summary>
 
-Download and run the standalone Windows installer from a folder where you can save the script. [Read the installer](https://batchrouter.github.io/ApiWiz/install.ps1).
+Download and run the standalone Windows installer from a folder where you can save the script. [Read the installer](https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/install.ps1).
 
 ```powershell
-Invoke-WebRequest 'https://batchrouter.github.io/ApiWiz/install.ps1' -UseBasicParsing -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.1.4
+Invoke-WebRequest 'https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.0/install.ps1' -UseBasicParsing -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.0
 ```
 
-The Windows installer uses `%LOCALAPPDATA%\ApiWiz` and creates a Start Menu shortcut. Linux and macOS put the CLI entry in `${XDG_BIN_HOME:-$HOME/.local/bin}`. The macOS installer places `ApiWiz.app` in `~/Applications`. Add the CLI directory to `PATH` and run `apiwiz --version` to verify it. Launch the desktop app with `apiwiz` or open the app bundle on macOS. The Linux GUI needs OpenGL and an X11 or Wayland desktop session.
+The Windows installer uses `%LOCALAPPDATA%\ApiWiz` and creates a Start Menu shortcut. Linux and macOS put both commands in `${XDG_BIN_HOME:-$HOME/.local/bin}`. The macOS installer places `ApiWiz.app` in `~/Applications`. Add the CLI directory to `PATH` and run `awz --version` to verify the installation. Open the desktop app with `awz desktop`, its launcher, or the macOS app bundle. The Linux GUI needs OpenGL and an X11 or Wayland desktop session.
 
 </details>
 
@@ -57,10 +57,10 @@ python -m http.server 8000 --bind 127.0.0.1
 In a second terminal, send a GET request and read the status, headers, and body as JSON.
 
 ```sh
-apiwiz GET http://127.0.0.1:8000/status.json --json
+awz GET http://127.0.0.1:8000/status.json --json
 ```
 
-Open the desktop app with `apiwiz` to build the same request and inspect the response.
+Run `awz desktop` to build the same request and inspect the response in the app. Running `awz` by itself also opens the app. Existing scripts can keep using `apiwiz`, and `gui` still opens the desktop.
 
 ## Features
 

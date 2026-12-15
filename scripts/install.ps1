@@ -16,9 +16,12 @@ $version = $Tag.Substring(1)
 $archive = "apiwiz-$version-x86_64-pc-windows-msvc.zip"
 $release = "https://github.com/BatchRouter/ApiWiz/releases/download/$Tag"
 $directory = Join-Path $env:LOCALAPPDATA 'ApiWiz'
-$destination = Join-Path $directory 'apiwiz.exe'
+$destination = Join-Path $directory 'awz.exe'
+$names = @('awz', 'apiwiz')
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('apiwiz-install-' + [Guid]::NewGuid().ToString('N'))
-$staged = Join-Path $directory ('.apiwiz-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+$staged = Join-Path $directory ('.apiwiz-' + [Guid]::NewGuid().ToString('N'))
+$keepStaging = $false
+$installLock = $null
 
 function Receive-ReleaseFile([string] $Url, [string] $Path) {
     curl.exe -q --proto '=https' --proto-redir '=https' --fail --silent --show-error `
@@ -60,30 +63,75 @@ try {
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::ExtractToDirectory($download, $scratch)
-    $binary = Join-Path $scratch 'apiwiz.exe'
-    $reported = & $binary --version
-    if ($LASTEXITCODE -ne 0 -or $reported -cne "apiwiz $version") {
-        throw "The downloaded executable did not report apiwiz $version."
+    foreach ($name in $names) {
+        $binary = Join-Path $scratch "$name.exe"
+        $reported = & $binary --version
+        if ($LASTEXITCODE -ne 0 -or $reported -cne "$name $version") {
+            throw "The downloaded executable did not report $name $version."
+        }
+        $installed = Join-Path $directory "$name.exe"
+        if ([IO.Directory]::Exists($installed)) {
+            throw "The installation destination $installed is a directory."
+        }
     }
+
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
-    Copy-Item -LiteralPath $binary -Destination $staged
-    if ([IO.File]::Exists($destination)) {
-        [IO.File]::Replace($staged, $destination, [NullString]::Value)
-    } else {
-        [IO.File]::Move($staged, $destination)
+    $installLock = [IO.FileStream]::new(
+        (Join-Path $directory '.install.lock'), [IO.FileMode]::OpenOrCreate,
+        [IO.FileAccess]::Write, [IO.FileShare]::None, 4096, [IO.FileOptions]::DeleteOnClose
+    )
+    New-Item -ItemType Directory -Path $staged | Out-Null
+    foreach ($name in $names) {
+        Copy-Item -LiteralPath (Join-Path $scratch "$name.exe") -Destination $staged
+    }
+    $replaced = @()
+    try {
+        foreach ($name in $names) {
+            $candidate = Join-Path $staged "$name.exe"
+            $installed = Join-Path $directory "$name.exe"
+            $backup = Join-Path $staged "$name.old"
+            if ([IO.File]::Exists($installed)) {
+                [IO.File]::Replace($candidate, $installed, $backup)
+            } else {
+                [IO.File]::Move($candidate, $installed)
+            }
+            $replaced += $name
+        }
+    } catch {
+        $keepStaging = $true
+        foreach ($name in $replaced) {
+            $installed = Join-Path $directory "$name.exe"
+            $backup = Join-Path $staged "$name.old"
+            if ([IO.File]::Exists($backup)) {
+                [IO.File]::Replace($backup, $installed, [NullString]::Value)
+            } else {
+                [IO.File]::Delete($installed)
+            }
+        }
+        $keepStaging = $false
+        throw
     }
     $startMenu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
     New-Item -ItemType Directory -Path $startMenu -Force | Out-Null
     $shell = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $startMenu 'ApiWiz.lnk'))
     $shortcut.TargetPath = $destination
+    $shortcut.Arguments = 'desktop'
+    $shortcut.IconLocation = "$destination,0"
     $shortcut.WorkingDirectory = $directory
     $shortcut.Description = 'Open ApiWiz'
     $shortcut.Save()
-    Write-Output "Installed $destination"
+    foreach ($name in $names) {
+        $installed = Join-Path $directory "$name.exe"
+        Write-Output "Installed $installed"
+    }
 } finally {
+    if ($installLock) {
+        $installLock.Dispose()
+    }
     Remove-Item -LiteralPath $scratch -Recurse -Force
-    if (Test-Path -LiteralPath $staged) {
+    if (!$keepStaging -and (Test-Path -LiteralPath $staged)) {
+        Get-ChildItem -LiteralPath $staged -File | Remove-Item -Force
         Remove-Item -LiteralPath $staged -Force
     }
 }

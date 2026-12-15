@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Command, Output};
@@ -9,7 +10,11 @@ use apiwiz::{Auth, Collection, Header, NamedRequest, Request};
 use serde_json::Value;
 
 fn cli() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_apiwiz"));
+    cli_at(env!("CARGO_BIN_EXE_awz"))
+}
+
+fn cli_at(executable: impl AsRef<OsStr>) -> Command {
+    let mut command = Command::new(executable);
     for proxy in [
         "HTTP_PROXY",
         "HTTPS_PROXY",
@@ -394,9 +399,30 @@ fn help_version_and_errors_keep_the_cli_automation_contract() {
     let version = cli().arg("--version").output().unwrap();
     assert_eq!(
         String::from_utf8_lossy(&version.stdout).trim(),
-        concat!("apiwiz ", env!("CARGO_PKG_VERSION"))
+        concat!("awz ", env!("CARGO_PKG_VERSION"))
     );
-    assert!(cli().arg("--help").output().unwrap().status.success());
+    let help = cli().arg("--help").output().unwrap();
+    assert!(help.status.success());
+    let usage = "Usage: awz";
+    let desktop_usage = format!("{usage}{} desktop", std::env::consts::EXE_SUFFIX);
+    assert!(String::from_utf8_lossy(&help.stdout).contains(usage));
+    for subcommand in ["desktop", "gui"] {
+        let help = cli().args([subcommand, "--help"]).output().unwrap();
+        assert!(help.status.success());
+        assert!(String::from_utf8_lossy(&help.stdout).contains(&desktop_usage));
+    }
+    #[cfg(not(feature = "desktop"))]
+    {
+        let help = cli().output().unwrap();
+        assert!(help.status.success());
+        assert!(String::from_utf8_lossy(&help.stdout).contains(usage));
+        let desktop = cli().arg("desktop").output().unwrap();
+        assert_eq!(desktop.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&desktop.stderr)
+                .contains("does not include the desktop client")
+        );
+    }
     let malformed = cli()
         .args(["GET", "http://127.0.0.1:9", "--header", "invalid-header"])
         .output()
@@ -422,4 +448,26 @@ fn help_version_and_errors_keep_the_cli_automation_contract() {
         String::from_utf8_lossy(&absent.stderr)
             .contains("variable APIWIZ_TEST_MISSING has no value")
     );
+
+    // The portable packages run the same program under its previous filename.
+    let temp = tempfile::tempdir().unwrap();
+    let alias = temp
+        .path()
+        .join(format!("apiwiz{}", std::env::consts::EXE_SUFFIX));
+    std::fs::copy(env!("CARGO_BIN_EXE_awz"), &alias).unwrap();
+    let version = cli_at(&alias).arg("--version").output().unwrap();
+    assert!(version.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&version.stdout).trim(),
+        concat!("apiwiz ", env!("CARGO_PKG_VERSION"))
+    );
+    let (endpoint, worker) = server(b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\n");
+    let response = result(
+        cli_at(&alias)
+            .args(["GET", &endpoint, "--json"])
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(response["status"], 204);
+    worker.join().unwrap();
 }
