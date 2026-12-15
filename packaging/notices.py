@@ -112,6 +112,8 @@ def package_notices(package, sources):
     if package["source"] != REGISTRY and not (corewiz and package["name"] in {"wiz-ui", "wiz-mounts"}):
         raise ValueError(f"Expected a crates.io dependency or pinned CoreWiz library: {package['name']}")
     files = {path for path in directory.rglob("*") if packaged_notice(path)}
+    if corewiz and package["name"] == "wiz-ui":
+        files.add(directory / "fonts" / "Inter-LICENSE.txt")
     declared = package["license_file"]
     declared_path = (directory / declared).resolve() if declared else None
     if declared_path is not None:

@@ -7,7 +7,11 @@ import shutil
 import subprocess
 import tempfile
 
-from release import APP_EXECUTABLE, BINARY, CHECKSUMS, PRODUCT, ROOT, TARGETS, archive_executable, binary_name, checked_contents, checksum_manifest, manifest_version, sha256sum
+from release import (
+    ALIAS, APP_EXECUTABLE, BINARY, CHECKSUMS, DESKTOP_ENTRY, DESKTOP_ICON, PRODUCT,
+    ROOT, TARGETS, archive_executable, binary_name, checked_contents,
+    checksum_manifest, manifest_version, sha256sum,
+)
 
 
 SHELL_DOWNLOAD = """#!/bin/sh
@@ -33,16 +37,20 @@ function curl.exe {
 $shortcutPath = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$env:WIZ_PRODUCT.lnk"
 if (!(Test-Path -LiteralPath $shortcutPath -PathType Leaf)) { throw "Missing Start Menu shortcut $shortcutPath" }
 $shell = New-Object -ComObject WScript.Shell
-[IO.File]::WriteAllText($env:WIZ_SHORTCUT_TARGET, $shell.CreateShortcut($shortcutPath).TargetPath)
+$shortcut = $shell.CreateShortcut($shortcutPath)
+if ($shortcut.Arguments -cne 'desktop') { throw "Incorrect Start Menu shortcut arguments" }
+[IO.File]::WriteAllText($env:WIZ_SHORTCUT_TARGET, $shortcut.TargetPath)
 """
 
 
 def smoke_install(archive, target):
     executable = binary_name(target)
-    expected = checked_contents(archive, target)[archive_executable(target)]
+    contents = checked_contents(archive, target)
+    expected = contents[archive_executable(target)]
     tag = "v" + manifest_version()
     with tempfile.TemporaryDirectory(prefix=f"{BINARY}-installer-") as temp:
-        work = Path(temp)
+        # Windows shortcuts expand 8.3 profile aliases such as RUNNER~1.
+        work = Path(temp).resolve()
         downloads = work / "release files"
         downloads.mkdir()
         local_archive = downloads / archive.name
@@ -57,7 +65,7 @@ def smoke_install(archive, target):
             profile = work / "user data"
             wrapper = work / "download.ps1"
             wrapper.write_text(POWERSHELL_DOWNLOAD, encoding="ascii")
-            installed = profile / PRODUCT / executable
+            bin_dir = profile / PRODUCT
             env.update({
                 "LOCALAPPDATA": str(profile), "APPDATA": str(work / "app data"), "WIZ_PRODUCT": PRODUCT,
                 "WIZ_INSTALLER": str(ROOT / "scripts/install.ps1"), "WIZ_TAG": tag,
@@ -69,9 +77,23 @@ def smoke_install(archive, target):
             stub.write_text(SHELL_DOWNLOAD, encoding="ascii")
             stub.chmod(0o755)
             bin_dir = work / "user bin"
-            env.update({"PATH": f"{work}{os.pathsep}{os.environ['PATH']}", "HOME": str(work), "XDG_BIN_HOME": str(bin_dir)})
+            data_dir = work / "desktop data"
+            env.update({
+                "PATH": f"{work}{os.pathsep}{os.environ['PATH']}", "HOME": str(work),
+                "XDG_BIN_HOME": str(bin_dir), "XDG_DATA_HOME": str(data_dir),
+            })
             command = ["sh", str(ROOT / "scripts/install.sh"), tag]
-            installed = bin_dir / executable
+
+        installed = bin_dir / executable
+        compatibility = bin_dir / binary_name(target, ALIAS)
+
+        def verify_commands():
+            if installed.read_bytes() != expected or compatibility.read_bytes() != expected:
+                raise ValueError("Both command names must resolve to the verified executable")
+            for name, binary in ((BINARY, installed), (ALIAS, compatibility)):
+                reported = subprocess.check_output([str(binary), "--version"], env=env, text=True).strip()
+                if reported != f"{name} {manifest_version()}":
+                    raise ValueError(f"Incorrect version from {binary}: {reported}")
 
         def install():
             subprocess.run(command, env=env, check=True)
@@ -84,23 +106,35 @@ def smoke_install(archive, target):
                     raise ValueError(f"Incorrect Start Menu shortcut target: {resolved}")
 
         install()
-        if installed.read_bytes() != expected:
-            raise ValueError("Fresh installation did not install the verified executable")
+        verify_commands()
         if target.endswith("-apple-darwin") and (
             not installed.is_symlink() or installed.resolve() != (work / "Applications" / APP_EXECUTABLE).resolve()
         ):
             raise ValueError("The terminal command does not resolve to the installed macOS app")
-        installed.write_bytes(b"old version")
+        if "-linux-" in target:
+            desktop = data_dir / "applications" / DESKTOP_ENTRY
+            expected_desktop = contents[DESKTOP_ENTRY].decode().replace("Exec=awz desktop", f'Exec="{installed}" desktop')
+            if desktop.read_text() != expected_desktop:
+                raise ValueError("Linux desktop entry was not installed")
+            subprocess.run(["desktop-file-validate", str(desktop)], check=True)
+            if (data_dir / "icons/hicolor/scalable/apps" / DESKTOP_ICON).read_bytes() != contents[DESKTOP_ICON]:
+                raise ValueError("Linux desktop icon was not installed")
+
+        installed.unlink()
+        compatibility.unlink()
+        if target.endswith("-apple-darwin"):
+            app_binary = work / "Applications" / APP_EXECUTABLE
+            app_binary.unlink()
+            compatibility.symlink_to(work / "Applications" / archive_executable(target, ALIAS))
+        compatibility.write_bytes(b"old version")
         install()
-        if installed.read_bytes() != expected:
-            raise ValueError("An upgrade did not replace the existing executable")
+        verify_commands()
 
         local_archive.write_bytes(b"corrupt download")
         result = subprocess.run(command, env=env, capture_output=True, text=True)
         if result.returncode == 0 or f"Checksum mismatch for {archive.name}" not in result.stderr:
             raise ValueError(f"Expected a checksum failure, got {result.returncode} with {result.stderr!r}")
-        if installed.read_bytes() != expected:
-            raise ValueError("A failed upgrade changed the installed executable")
+        verify_commands()
 
 
 if __name__ == "__main__":

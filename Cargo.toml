@@ -1,6 +1,8 @@
 [package]
 name = "apiwiz"
-version = "0.1.4"
+version = "0.2.0"
+autobins = false
+default-run = "awz"
 edition = "2024"
 rust-version = "1.92"
 description = "A local HTTP API client for desktop and terminal"
@@ -8,6 +10,10 @@ license = "Apache-2.0"
 authors = ["BatchRouter"]
 repository = "https://github.com/BatchRouter/ApiWiz"
 homepage = "https://batchrouter.github.io/ApiWiz/"
+
+[[bin]]
+name = "awz"
+path = "src/main.rs"
 
 [workspace]
 
@@ -26,7 +32,7 @@ rfd = { version = "0.17.2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tempfile = "3"
-wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "1fa481a1c7085cf87942520ec73e61e03dbf0997", optional = true }
+wiz-ui = { git = "https://github.com/BatchRouter/CoreWiz.git", rev = "644f46b7a3f4a6aa39bbd5dde27a706d24b1649c", optional = true }
 
 [dev-dependencies]
 rcgen = { version = "0.14", default-features = false, features = ["ring"] }

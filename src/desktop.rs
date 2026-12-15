@@ -28,6 +28,7 @@ pub fn run() -> eframe::Result<()> {
     let pixels: &[u8; 64 * 64 * 4] = include_bytes!("../assets/apiwiz.rgba");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_app_id("io.github.batchrouter.apiwiz")
             .with_icon(egui::IconData {
                 rgba: pixels.to_vec(),
                 width: 64,

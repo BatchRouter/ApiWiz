@@ -11,7 +11,7 @@ use apiwiz::{
     Response, execute,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
 
 #[cfg(feature = "desktop")]
 mod desktop;
@@ -20,7 +20,7 @@ mod desktop;
 #[command(
     version,
     about = "Send HTTP API requests from the desktop or terminal",
-    after_help = "Examples:\n  apiwiz GET https://httpbin.org/get --json\n  apiwiz request POST https://httpbin.org/post --json-body '{\"name\":\"ApiWiz\"}'\n  apiwiz run collection.json example --env environment.json"
+    after_help = "Examples:\n  awz desktop\n  awz GET http://127.0.0.1:8000/status.json --json\n  awz request POST http://127.0.0.1:8000/items --json-body '{\"name\":\"ApiWiz\"}'\n  awz run collection.json example --env environment.json"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -30,7 +30,8 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Open the desktop client
-    Gui,
+    #[command(visible_alias = "gui")]
+    Desktop,
     /// Send an HTTP request (the `request` word can be omitted)
     Request {
         method: String,
@@ -91,11 +92,20 @@ struct Options {
 }
 
 fn main() -> ExitCode {
-    let cli = Cli::parse_from(args_with_request(std::env::args_os().collect()));
-    match run(cli.command) {
+    let args: Vec<OsString> = std::env::args_os().collect();
+    let command_name = match args.first().and_then(|arg| Path::new(arg).file_stem()) {
+        Some(stem) if stem.eq_ignore_ascii_case("apiwiz") => "apiwiz",
+        _ => "awz",
+    };
+    let mut command = Cli::command().name(command_name);
+    let matches = command
+        .try_get_matches_from_mut(args_with_request(args))
+        .unwrap_or_else(|error| error.exit());
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    match run(cli.command, command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(io::stderr().lock(), "apiwiz: {error:#}");
+            let _ = writeln!(io::stderr().lock(), "{command_name}: {error:#}");
             ExitCode::FAILURE
         }
     }
@@ -104,14 +114,14 @@ fn main() -> ExitCode {
 fn args_with_request(mut args: Vec<OsString>) -> Vec<OsString> {
     if let Some(first) = args.get(1).and_then(|arg| arg.to_str())
         && !first.starts_with('-')
-        && !matches!(first, "request" | "run" | "gui" | "help")
+        && !matches!(first, "request" | "run" | "desktop" | "gui" | "help")
     {
         args.insert(1, "request".into());
     }
     args
 }
 
-fn run(command: Option<Command>) -> Result<()> {
+fn run(command: Option<Command>, mut _cli: clap::Command) -> Result<()> {
     let (request, options) = match command {
         Some(Command::Request {
             method,
@@ -176,14 +186,13 @@ fn run(command: Option<Command>) -> Result<()> {
                 .with_context(|| format!("collection does not contain a request named {name:?}"))?;
             (template.request, options)
         }
-        Some(Command::Gui) => return run_desktop(),
+        Some(Command::Desktop) => return run_desktop(),
         None => {
             #[cfg(feature = "desktop")]
             return run_desktop();
             #[cfg(not(feature = "desktop"))]
             {
-                use clap::CommandFactory;
-                Cli::command().print_help()?;
+                _cli.print_help()?;
                 return Ok(());
             }
         }

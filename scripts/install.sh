@@ -78,23 +78,27 @@ if [ "${actual%% *}" != "$digest" ]; then
 fi
 
 tar -xzf "$scratch/$archive" -C "$scratch"
-downloaded="$scratch/apiwiz"
+downloaded="$scratch/awz"
+compatibility="$scratch/apiwiz"
 case "$target" in
     *-apple-darwin)
         app=ApiWiz.app
-        downloaded="$scratch/$app/Contents/MacOS/apiwiz"
+        downloaded="$scratch/$app/Contents/MacOS/awz"
+        compatibility="$scratch/$app/Contents/MacOS/apiwiz"
         codesign --verify --deep --strict "$scratch/$app"
         ;;
 esac
-if [ "$("$downloaded" --version)" != "apiwiz $version" ]; then
-    printf 'The downloaded executable did not report apiwiz %s.\n' "$version" >&2
+if [ "$("$downloaded" --version)" != "awz $version" ] || [ "$("$compatibility" --version)" != "apiwiz $version" ]; then
+    printf 'The downloaded executables did not report ApiWiz version %s.\n' "$version" >&2
     exit 1
 fi
 mkdir -p "$bin_dir"
-if [ -d "$bin_dir/apiwiz" ]; then
-    printf 'The installation destination %s is a directory.\n' "$bin_dir/apiwiz" >&2
-    exit 1
-fi
+for name in awz apiwiz; do
+    if [ -d "$bin_dir/$name" ]; then
+        printf 'The installation destination %s is a directory.\n' "$bin_dir/$name" >&2
+        exit 1
+    fi
+done
 staged=$(mktemp -d "$bin_dir/.apiwiz.XXXXXXXX")
 case "$target" in
     *-apple-darwin)
@@ -109,11 +113,11 @@ case "$target" in
         app_lock=$lock
         app_stage=$(mktemp -d "$applications/.apiwiz.XXXXXXXX")
         app_destination="$applications/$app"
-        app_binary="$app_destination/Contents/MacOS/apiwiz"
+        app_binary="$app_destination/Contents/MacOS/awz"
         ditto "$scratch/$app" "$app_stage/$app"
-        ln -s "$app_binary" "$staged/apiwiz"
+        ln -s "$app_binary" "$staged/awz"
         if [ -e "$app_destination" ] || [ -L "$app_destination" ]; then
-            if [ -L "$app_destination" ] || [ ! -f "$app_binary" ]; then
+            if [ -L "$app_destination" ] || [ ! -f "$app_destination/Contents/MacOS/apiwiz" ]; then
                 printf 'Cannot replace the existing path %s.\n' "$app_destination" >&2
                 exit 1
             fi
@@ -123,9 +127,45 @@ case "$target" in
         printf 'Installed %s\n' "$app_destination"
         ;;
     *)
-        cp "$downloaded" "$staged/apiwiz"
-        chmod 755 "$staged/apiwiz"
+        cp "$downloaded" "$staged/awz"
+        chmod 755 "$staged/awz"
         ;;
 esac
-mv -f "$staged/apiwiz" "$bin_dir/apiwiz"
-printf 'Installed %s\n' "$bin_dir/apiwiz"
+ln -s awz "$staged/apiwiz"
+for name in awz apiwiz; do
+    mv -f "$staged/$name" "$bin_dir/$name"
+    printf 'Installed %s\n' "$bin_dir/$name"
+done
+
+if [ "$target" = x86_64-unknown-linux-gnu ]; then
+    case "${XDG_DATA_HOME:-}" in
+        /*) data_dir=$XDG_DATA_HOME ;;
+        *) [ -n "${HOME:-}" ] || exit 0
+           data_dir="$HOME/.local/share" ;;
+    esac
+    desktop_id=io.github.batchrouter.apiwiz
+    icon_dir="$data_dir/icons/hicolor/scalable/apps"
+    # A launcher cannot assume the desktop session has XDG_BIN_HOME on PATH.
+    APIWIZ_EXEC="$bin_dir/awz" awk '
+        /^Exec=/ {
+            path = ENVIRON["APIWIZ_EXEC"]
+            printf "Exec=\""
+            for (i = 1; i <= length(path); i++) {
+                char = substr(path, i, 1)
+                if (char == "\\") char = "\\\\\\\\"
+                else if (char == "\"" || char == "$" || char == "`") char = "\\\\" char
+                else if (char == "%") char = "%%"
+                else if (char == "\n") char = "\\n"
+                else if (char == "\r") char = "\\r"
+                else if (char == "\t") char = "\\t"
+                printf "%s", char
+            }
+            print "\" desktop"
+            next
+        }
+        { print }
+    ' "$scratch/$desktop_id.desktop" >"$scratch/launcher.desktop"
+    mkdir -p "$data_dir/applications" "$icon_dir"
+    install -m 644 "$scratch/$desktop_id.svg" "$icon_dir/$desktop_id.svg"
+    install -m 644 "$scratch/launcher.desktop" "$data_dir/applications/$desktop_id.desktop"
+fi
