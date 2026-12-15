@@ -34,9 +34,9 @@ The Windows installer uses `%LOCALAPPDATA%\ApiWiz` and creates a Start Menu shor
 
 [Website](https://batchrouter.github.io/ApiWiz/) · [Downloads](https://github.com/BatchRouter/ApiWiz/releases) · [Docs](https://batchrouter.github.io/DocWiz/apiwiz/) · [Contribute](CONTRIBUTING.md)
 
-![HTTP method, URL, and request fields beside response status, headers, and body](docs/assets/app-preview.svg)
+![ApiWiz returning HTTP 200 and formatted JSON for a local health check](docs/assets/app-preview.png)
 
-Illustrated preview of an HTTP request with its response.
+A GET request to a sample API.
 
 ## Quick start
 
