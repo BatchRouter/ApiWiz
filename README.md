@@ -13,10 +13,10 @@ scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket
 **macOS Intel or Apple Silicon and Linux x64 · Terminal**
 
 ```sh
-installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/ApiWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.1.2
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://batchrouter.github.io/ApiWiz/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.1.3
 ```
 
-The commands install v0.1.2 and verify the downloaded archives. Get an installer or portable package from [Releases](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.1.2) if you prefer a manual download. The Windows location and shortcut below apply to the standalone installer.
+The commands install v0.1.3 and verify the downloaded archives. Get an installer or portable package from [Releases](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.1.3) if you prefer a manual download. The Windows location and shortcut below apply to the standalone installer.
 
 <details>
 <summary>Standalone Windows installer and app locations</summary>
@@ -25,7 +25,7 @@ Download and run the standalone Windows installer from a folder where you can sa
 
 ```powershell
 Invoke-WebRequest 'https://batchrouter.github.io/ApiWiz/install.ps1' -UseBasicParsing -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.1.2
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.1.3
 ```
 
 The Windows installer uses `%LOCALAPPDATA%\ApiWiz` and creates a Start Menu shortcut. Linux and macOS put the CLI entry in `${XDG_BIN_HOME:-$HOME/.local/bin}`. The macOS installer places `ApiWiz.app` in `~/Applications`. Add the CLI directory to `PATH` and run `apiwiz --version` to verify it. Launch the desktop app with `apiwiz` or open the app bundle on macOS. The Linux GUI needs OpenGL and an X11 or Wayland desktop session.
