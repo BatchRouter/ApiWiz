@@ -62,7 +62,8 @@ impl App {
                     .horizontal(|ui| {
                         ui.label(wiz_ui::fonts::heading(ui.ctx(), "Settings").size(22.0));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.button("Close").clicked()
+                            ui.add(wiz_ui::Button::quiet(wiz_ui::Icon::Close, "Close"))
+                                .clicked()
                         })
                         .inner
                     })
@@ -135,7 +136,7 @@ impl App {
             },
         );
         settings_card(ui, "Display", None, |ui| {
-            ui.checkbox(&mut self.settings.pretty_json, "Prefer formatted JSON");
+            wiz_ui::checkbox(ui, &mut self.settings.pretty_json, "Prefer formatted JSON");
         });
     }
 }
