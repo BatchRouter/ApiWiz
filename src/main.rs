@@ -97,7 +97,7 @@ fn main() -> ExitCode {
         Some(stem) if stem.eq_ignore_ascii_case("apiwiz") => "apiwiz",
         _ => "awz",
     };
-    let mut command = Cli::command().name(command_name);
+    let mut command = Cli::command().name(command_name).bin_name(command_name);
     let matches = command
         .try_get_matches_from_mut(args_with_request(args))
         .unwrap_or_else(|error| error.exit());
