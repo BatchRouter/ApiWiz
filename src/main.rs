@@ -92,12 +92,19 @@ struct Options {
 }
 
 fn main() -> ExitCode {
-    let args: Vec<OsString> = std::env::args_os().collect();
+    let mut args: Vec<OsString> = std::env::args_os().collect();
+    if let Some(program) = args.first_mut() {
+        match Path::new(&program).file_name() {
+            Some(name) if name.eq_ignore_ascii_case("ewz-cli") => *program = "awz".into(),
+            Some(name) if name.eq_ignore_ascii_case("ewz-cli.exe") => *program = "awz.exe".into(),
+            _ => {}
+        }
+    }
     let command_name = match args.first().and_then(|arg| Path::new(arg).file_stem()) {
         Some(stem) if stem.eq_ignore_ascii_case("apiwiz") => "apiwiz",
         _ => "awz",
     };
-    let mut command = Cli::command().name(command_name).bin_name(command_name);
+    let mut command = Cli::command().name(command_name);
     let matches = command
         .try_get_matches_from_mut(args_with_request(args))
         .unwrap_or_else(|error| error.exit());
