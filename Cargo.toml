@@ -1,6 +1,6 @@
 [package]
 name = "apiwiz"
-version = "0.2.0"
+version = "0.2.1"
 autobins = false
 default-run = "awz"
 edition = "2024"

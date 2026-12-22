@@ -30,6 +30,7 @@ TARGETS = (
     "x86_64-apple-darwin",
     "aarch64-apple-darwin",
 )
+APPIMAGE_TARGET = "x86_64-unknown-linux-gnu"
 INSTALLERS = ("install.ps1", "install.sh")
 CHECKSUMS = "SHA256SUMS"
 NOTICES = "THIRD_PARTY_NOTICES.md"
@@ -64,8 +65,12 @@ def asset_name(version, target):
     return f"{PACKAGE}-{version}-{target}.{extension}"
 
 
+def appimage_name(version):
+    return f"{PACKAGE}-{version}-{APPIMAGE_TARGET}.AppImage"
+
+
 def asset_names(version):
-    return {asset_name(version, target) for target in TARGETS} | set(INSTALLERS) | {CHECKSUMS}
+    return {asset_name(version, target) for target in TARGETS} | {appimage_name(version)} | set(INSTALLERS) | {CHECKSUMS}
 
 
 def archive_executable(target, command=BINARY):
@@ -301,10 +306,14 @@ def assemble(dist):
     version = manifest_version()
     archives = {asset_name(version, target): target for target in TARGETS}
     files = list(dist.iterdir())
-    if {path.name for path in files} != archives.keys() or any(path.is_symlink() or not path.is_file() for path in files):
-        raise ValueError("Expected exactly the four native archives")
+    if {path.name for path in files} != archives.keys() | {appimage_name(version)} or any(path.is_symlink() or not path.is_file() for path in files):
+        raise ValueError("Expected exactly the four native archives and the AppImage")
     for name, target in archives.items():
         checked_contents(dist / name, target)
+    image = (dist / appimage_name(version)).read_bytes()
+    check_architecture(image, APPIMAGE_TARGET)
+    if image[8:11] != b"AI\x02":
+        raise ValueError("The AppImage has no type 2 runtime")
     for name in INSTALLERS:
         shutil.copyfile(ROOT / "scripts" / name, dist / name)
     digests = {name: sha256sum(dist / name) for name in asset_names(version) - {CHECKSUMS}}
