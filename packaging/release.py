@@ -69,8 +69,12 @@ def appimage_name(version):
     return f"{PACKAGE}-{version}-{APPIMAGE_TARGET}.AppImage"
 
 
+def appimage_files(version):
+    return {appimage_name(version), f"{appimage_name(version)}.zsync"}
+
+
 def asset_names(version):
-    return {asset_name(version, target) for target in TARGETS} | {appimage_name(version)} | set(INSTALLERS) | {CHECKSUMS}
+    return {asset_name(version, target) for target in TARGETS} | appimage_files(version) | set(INSTALLERS) | {CHECKSUMS}
 
 
 def archive_executable(target, command=BINARY):
@@ -306,8 +310,8 @@ def assemble(dist):
     version = manifest_version()
     archives = {asset_name(version, target): target for target in TARGETS}
     files = list(dist.iterdir())
-    if {path.name for path in files} != archives.keys() | {appimage_name(version)} or any(path.is_symlink() or not path.is_file() for path in files):
-        raise ValueError("Expected exactly the four native archives and the AppImage")
+    if {path.name for path in files} != archives.keys() | appimage_files(version) or any(path.is_symlink() or not path.is_file() for path in files):
+        raise ValueError("Expected exactly the four native archives, the AppImage and its .zsync file")
     for name, target in archives.items():
         checked_contents(dist / name, target)
     image = (dist / appimage_name(version)).read_bytes()
