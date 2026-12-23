@@ -55,7 +55,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            dbus-x11 desktop-file-utils squashfs-tools fuse3 libegl1-mesa-dev libgl1-mesa-dev libgl1-mesa-dri \
+            dbus-x11 desktop-file-utils squashfs-tools zsync fuse3 libegl1-mesa-dev libgl1-mesa-dev libgl1-mesa-dri \
             libwayland-dev libxkbcommon-dev libxkbcommon-x11-0 libx11-dev \
             libxcursor-dev libxi-dev libxrandr-dev libxcb-render0-dev libxcb-shape0-dev \
             libxcb-xfixes0-dev xvfb xauth xdotool
@@ -105,8 +105,8 @@ jobs:
           tar -xzf "$ARCHIVE" -C "$payload"
           image="${ARCHIVE%.tar.gz}.AppImage"
           id=io.github.batchrouter.apiwiz
-          bash packaging/appimage.sh "$payload" "$payload/$id.desktop" "$payload/$id.svg" awz x64 "$image"
           version="$(python -B packaging/release.py version)"
+          bash packaging/appimage.sh "$payload" "$payload/$id.desktop" "$payload/$id.svg" awz x64 "$version" ApiWiz "$image"
           bash packaging/test-appimage.sh "$image" apiwiz "apiwiz $version" '^ApiWiz$'
           printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -115,6 +115,7 @@ jobs:
           path: |
             ${{ steps.package.outputs.archive }}
             ${{ steps.appimage.outputs.image }}
+            ${{ steps.appimage.outputs.image && format('{0}.zsync', steps.appimage.outputs.image) }}
           if-no-files-found: error
           overwrite: true
           retention-days: 14
