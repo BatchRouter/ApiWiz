@@ -8,7 +8,7 @@ mkdir -m 700 "$scratch/runtime"
 env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET HOME="$scratch" \
     XDG_CACHE_HOME="$scratch/cache" XDG_CONFIG_HOME="$scratch/config" XDG_DATA_HOME="$scratch/data" \
     XDG_RUNTIME_DIR="$scratch/runtime" XDG_STATE_HOME="$scratch/state" WINIT_UNIX_BACKEND=x11 \
-    LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- xvfb-run -a bash -se -- "$@" <<'SMOKE'
+    LIBGL_ALWAYS_SOFTWARE=1 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x920x24 -noreset -nolisten tcp" bash -se -- "$@" <<'SMOKE'
 executable=$1
 shift
 "$executable" "$@" &
