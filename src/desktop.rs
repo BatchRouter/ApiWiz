@@ -27,7 +27,7 @@ const AMBER: egui::Color32 = egui::Color32::from_rgb(255, 202, 124);
 pub fn run() -> eframe::Result<()> {
     let pixels: &[u8; 64 * 64 * 4] = include_bytes!("../assets/apiwiz.rgba");
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
+        viewport: wiz_ui::frameless(egui::ViewportBuilder::default())
             .with_app_id("io.github.batchrouter.apiwiz")
             .with_icon(egui::IconData {
                 rgba: pixels.to_vec(),
@@ -188,7 +188,7 @@ impl App {
         }
         self.shortcuts(&context);
 
-        Header::new(PRODUCT).show_inside(ui, |bar| {
+        Header::new(PRODUCT).window().show_inside(ui, |bar| {
             if compact {
                 bar.leading(|ui| {
                     if ui.add(Button::quiet(Icon::Folder, "Collections")).clicked() {
