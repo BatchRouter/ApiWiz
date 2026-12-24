@@ -282,6 +282,89 @@ fn a_collection_cannot_read_process_variables_without_explicit_allowlist() {
 }
 
 #[test]
+fn collection_errors_escape_control_characters() {
+    let temp = tempfile::tempdir().unwrap();
+    let collection = temp.path().join("collection.json");
+    std::fs::write(
+        &collection,
+        r#"{"requests":[{"name":"example","request":{"auth":{"type":"\u001b]0;title\u0007\n\tawz: sent"}}}]}"#,
+    )
+    .unwrap();
+    let output = cli()
+        .arg("run")
+        .arg(&collection)
+        .arg("example")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("unknown variant"));
+    assert!(!diagnostic.trim_end().contains(char::is_control));
+}
+
+#[test]
+fn environment_file_errors_hide_values() {
+    let temp = tempfile::tempdir().unwrap();
+    let collection = temp.path().join("collection.json");
+    let environment = temp.path().join("environment.json");
+    std::fs::write(
+        &collection,
+        r#"{"requests":[{"name":"example","request":{"url":"http://127.0.0.1:9"}}]}"#,
+    )
+    .unwrap();
+    for (contents, value) in [
+        (r#"{"variables":{"PIN":12345678}}"#, "12345678"),
+        (r#"{"variables":"synthetic-value"}"#, "synthetic-value"),
+    ] {
+        std::fs::write(&environment, contents).unwrap();
+        let output = cli()
+            .arg("run")
+            .arg(&collection)
+            .args(["example", "--env"])
+            .arg(&environment)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let diagnostic = String::from_utf8(output.stderr).unwrap();
+        assert!(diagnostic.contains("environment.json at line 1"));
+        assert!(!diagnostic.contains(value), "{diagnostic}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_process_variable_without_utf8_is_not_shown() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let output = cli()
+        .args([
+            "GET",
+            "http://127.0.0.1:9",
+            "--bearer-env",
+            "APIWIZ_FIXTURE",
+        ])
+        .env("APIWIZ_FIXTURE", OsStr::from_bytes(b"synthetic\xff"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("APIWIZ_FIXTURE is not valid UTF-8"));
+    assert!(!diagnostic.contains("synthetic"));
+}
+
+#[test]
+fn a_missing_process_variable_is_reported_as_not_set() {
+    let output = cli()
+        .args(["GET", "http://127.0.0.1:9", "--bearer-env", "APIWIZ_UNSET"])
+        .env_remove("APIWIZ_UNSET")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("process variable APIWIZ_UNSET is not set"));
+}
+
+#[test]
 fn total_deadline_covers_a_trickling_response_body() {
     let (endpoint, worker) = server_with(|mut stream| {
         stream
@@ -392,6 +475,39 @@ fn collection_save_refuses_literals_without_replacing_a_previous_file() {
             .unwrap()
             .contains("dummy-literal")
     );
+}
+
+#[test]
+fn collection_save_recognizes_provider_credential_names() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("collection.json");
+    let save = |name: &str, value: &str| {
+        Collection {
+            requests: vec![NamedRequest {
+                name: "request".into(),
+                request: Request {
+                    url: "{{BASE_URL}}/items".into(),
+                    headers: vec![Header {
+                        name: name.into(),
+                        value: value.into(),
+                    }],
+                    ..Request::default()
+                },
+            }],
+        }
+        .save(&path)
+    };
+    for name in [
+        "PRIVATE-TOKEN",
+        "X-Vault-Token",
+        "X-Amz-Security-Token",
+        "X-Auth-Key",
+        "apikey",
+    ] {
+        assert!(save(name, "dummy-literal").is_err(), "{name}");
+        save(name, "{{APIWIZ_TOKEN}}").unwrap();
+    }
+    save("Idempotency-Key", "example-1").unwrap();
 }
 
 #[test]

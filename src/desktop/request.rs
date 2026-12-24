@@ -1,4 +1,4 @@
-use apiwiz::{Auth, BodyFormat, Environment, Header, Request};
+use apiwiz::{Auth, BodyFormat, Environment, Header, Request, credential_field};
 use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, TextEdit, Ui};
 use wiz_ui::{Button, Icon, Role};
 
@@ -419,17 +419,6 @@ fn field_rows(
             value: String::new(),
         });
     }
-}
-
-fn credential_field(name: &str) -> bool {
-    [
-        "authorization",
-        "proxy-authorization",
-        "cookie",
-        "x-api-key",
-    ]
-    .iter()
-    .any(|secret| name.eq_ignore_ascii_case(secret))
 }
 
 pub(super) fn prepare_request(request: &Request) -> Result<Request, String> {
