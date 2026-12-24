@@ -282,6 +282,27 @@ fn a_collection_cannot_read_process_variables_without_explicit_allowlist() {
 }
 
 #[test]
+fn collection_errors_escape_control_characters() {
+    let temp = tempfile::tempdir().unwrap();
+    let collection = temp.path().join("collection.json");
+    std::fs::write(
+        &collection,
+        r#"{"requests":[{"name":"example","request":{"auth":{"type":"\u001b]0;title\u0007"}}}]}"#,
+    )
+    .unwrap();
+    let output = cli()
+        .arg("run")
+        .arg(&collection)
+        .arg("example")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("unknown variant"));
+    assert!(!diagnostic.trim_end().contains(char::is_control));
+}
+
+#[test]
 fn total_deadline_covers_a_trickling_response_body() {
     let (endpoint, worker) = server_with(|mut stream| {
         stream
