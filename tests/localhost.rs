@@ -303,6 +303,56 @@ fn collection_errors_escape_control_characters() {
 }
 
 #[test]
+fn environment_file_errors_hide_values() {
+    let temp = tempfile::tempdir().unwrap();
+    let collection = temp.path().join("collection.json");
+    let environment = temp.path().join("environment.json");
+    std::fs::write(
+        &collection,
+        r#"{"requests":[{"name":"example","request":{"url":"http://127.0.0.1:9"}}]}"#,
+    )
+    .unwrap();
+    for (contents, value) in [
+        (r#"{"variables":{"PIN":12345678}}"#, "12345678"),
+        (r#"{"variables":"synthetic-value"}"#, "synthetic-value"),
+    ] {
+        std::fs::write(&environment, contents).unwrap();
+        let output = cli()
+            .arg("run")
+            .arg(&collection)
+            .args(["example", "--env"])
+            .arg(&environment)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let diagnostic = String::from_utf8(output.stderr).unwrap();
+        assert!(diagnostic.contains("environment.json at line 1"));
+        assert!(!diagnostic.contains(value), "{diagnostic}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_process_variable_without_utf8_is_not_shown() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let output = cli()
+        .args([
+            "GET",
+            "http://127.0.0.1:9",
+            "--bearer-env",
+            "APIWIZ_FIXTURE",
+        ])
+        .env("APIWIZ_FIXTURE", OsStr::from_bytes(b"synthetic\xff"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("APIWIZ_FIXTURE has no UTF-8 value"));
+    assert!(!diagnostic.contains("synthetic"));
+}
+
+#[test]
 fn total_deadline_covers_a_trickling_response_body() {
     let (endpoint, worker) = server_with(|mut stream| {
         stream

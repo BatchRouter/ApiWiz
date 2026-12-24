@@ -3,9 +3,9 @@ use std::fs::File;
 use std::io::{BufWriter, Read, Write};
 use std::path::Path;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use reqwest::Url;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize};
 
 const MAX_PROJECT_BYTES: usize = 8 * 1024 * 1024;
 
@@ -71,14 +71,25 @@ pub struct Environment {
 
 impl Environment {
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
-        read_project(path.as_ref())
+        let path = path.as_ref();
+        // JSON type errors quote the unexpected value, which can be a credential here.
+        serde_json::from_slice(&read_project(path)?).map_err(|error| {
+            anyhow!(
+                "invalid environment JSON in {} at line {} column {}. Use text values under \"variables\"",
+                path.display(),
+                error.line(),
+                error.column()
+            )
+        })
     }
 
     /// Import one explicitly selected variable. Project templates only read this map.
     pub fn import_process_variable(&mut self, name: &str) -> Result<()> {
         ensure!(valid_name(name), "expected a variable name");
         if !self.variables.contains_key(name) {
+            // A VarError would include the value.
             let value = std::env::var(name)
+                .ok()
                 .with_context(|| format!("process variable {name} has no UTF-8 value"))?;
             self.variables.insert(name.to_owned(), value);
         }
@@ -173,7 +184,9 @@ pub struct Collection {
 
 impl Collection {
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
-        let collection: Self = read_project(path.as_ref())?;
+        let path = path.as_ref();
+        let collection: Self = serde_json::from_slice(&read_project(path)?)
+            .with_context(|| format!("invalid JSON in {}", path.display()))?;
         collection.validate_names()?;
         Ok(collection)
     }
@@ -225,7 +238,7 @@ impl Collection {
     }
 }
 
-fn read_project<T: DeserializeOwned>(path: &Path) -> Result<T> {
+fn read_project(path: &Path) -> Result<Vec<u8>> {
     let file = File::open(path).with_context(|| format!("could not open {}", path.display()))?;
     let mut bytes = Vec::new();
     file.take(MAX_PROJECT_BYTES as u64 + 1)
@@ -236,7 +249,7 @@ fn read_project<T: DeserializeOwned>(path: &Path) -> Result<T> {
         "{} exceeds the supported file size",
         path.display()
     );
-    serde_json::from_slice(&bytes).with_context(|| format!("invalid JSON in {}", path.display()))
+    Ok(bytes)
 }
 
 fn validate_template(request: &Request) -> Result<()> {
