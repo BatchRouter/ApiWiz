@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::io::Read;
+use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
@@ -10,6 +10,8 @@ use reqwest::{Method, Url, redirect};
 use crate::{Auth, BodyFormat, Environment, Header, Request};
 
 pub const MAX_REQUEST_BYTES: usize = 32 * 1024 * 1024;
+/// Indentation can expand nested JSON to many times its captured size.
+const MAX_PRETTY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FIELD_BYTES: usize = 64 * 1024;
 const MAX_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -47,12 +49,38 @@ impl Response {
     pub fn pretty_body(&self) -> String {
         if !self.truncated
             && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&self.body)
-            && let Ok(pretty) = serde_json::to_string_pretty(&json)
+            && let Some(pretty) = pretty_json(&json, MAX_PRETTY_BYTES)
         {
             return pretty;
         }
         self.body_text().into_owned()
     }
+}
+
+fn pretty_json(json: &serde_json::Value, max_bytes: usize) -> Option<String> {
+    struct Bounded {
+        text: Vec<u8>,
+        max_bytes: usize,
+    }
+    impl Write for Bounded {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            if bytes.len() > self.max_bytes - self.text.len() {
+                return Err(io::ErrorKind::FileTooLarge.into());
+            }
+            self.text.extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+    let mut output = Bounded {
+        text: Vec::new(),
+        max_bytes,
+    };
+    serde_json::to_writer_pretty(&mut output, json).ok()?;
+    String::from_utf8(output.text).ok()
 }
 
 pub fn execute(
@@ -181,4 +209,17 @@ pub fn execute(
         elapsed_ms: started.elapsed().as_millis() as u64,
         truncated,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formatted_json_stops_at_the_size_limit() {
+        let json = serde_json::json!([[[[1, 2, 3]]]]);
+        let pretty = serde_json::to_string_pretty(&json).unwrap();
+        assert_eq!(pretty_json(&json, pretty.len()), Some(pretty.clone()));
+        assert_eq!(pretty_json(&json, pretty.len() - 1), None);
+    }
 }
