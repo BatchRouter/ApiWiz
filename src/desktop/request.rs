@@ -76,7 +76,8 @@ impl App {
                         })
                         .response
                         .on_hover_text("HTTP method");
-                    let reserved = 192.0;
+                    // The Send and Save buttons with their gaps.
+                    let reserved = 178.0;
                     let url_width = (ui.available_width() - reserved).max(75.0);
                     let url = wiz_ui::text_edit(ui, &mut self.draft.url)
                         .id(egui::Id::new("request_url"))
