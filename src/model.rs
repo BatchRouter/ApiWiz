@@ -310,14 +310,19 @@ fn credential_field(name: &str) -> bool {
             | "cookie"
             | "set-cookie"
             | "key"
+            | "apikey"
             | "token"
             | "password"
             | "secret"
     ) || [
         "api-key",
+        "auth-key",
         "access-token",
         "auth-token",
+        "private-token",
         "refresh-token",
+        "security-token",
+        "vault-token",
         "client-secret",
     ]
     .iter()

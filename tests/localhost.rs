@@ -466,6 +466,39 @@ fn collection_save_refuses_literals_without_replacing_a_previous_file() {
 }
 
 #[test]
+fn collection_save_recognizes_provider_credential_names() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("collection.json");
+    let save = |name: &str, value: &str| {
+        Collection {
+            requests: vec![NamedRequest {
+                name: "request".into(),
+                request: Request {
+                    url: "{{BASE_URL}}/items".into(),
+                    headers: vec![Header {
+                        name: name.into(),
+                        value: value.into(),
+                    }],
+                    ..Request::default()
+                },
+            }],
+        }
+        .save(&path)
+    };
+    for name in [
+        "PRIVATE-TOKEN",
+        "X-Vault-Token",
+        "X-Amz-Security-Token",
+        "X-Auth-Key",
+        "apikey",
+    ] {
+        assert!(save(name, "dummy-literal").is_err(), "{name}");
+        save(name, "{{APIWIZ_TOKEN}}").unwrap();
+    }
+    save("Idempotency-Key", "example-1").unwrap();
+}
+
+#[test]
 fn help_version_and_errors_keep_the_cli_automation_contract() {
     let version = cli().arg("--version").output().unwrap();
     assert_eq!(
