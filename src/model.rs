@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::env::VarError;
 use std::fs::File;
 use std::io::{BufWriter, Read, Write};
 use std::path::Path;
@@ -87,10 +88,11 @@ impl Environment {
     pub fn import_process_variable(&mut self, name: &str) -> Result<()> {
         ensure!(valid_name(name), "expected a variable name");
         if !self.variables.contains_key(name) {
-            // A VarError would include the value.
-            let value = std::env::var(name)
-                .ok()
-                .with_context(|| format!("process variable {name} has no UTF-8 value"))?;
+            // A VarError for text that isn't UTF-8 would include the value.
+            let value = std::env::var(name).map_err(|error| match error {
+                VarError::NotPresent => anyhow!("process variable {name} is not set"),
+                VarError::NotUnicode(_) => anyhow!("process variable {name} is not valid UTF-8"),
+            })?;
             self.variables.insert(name.to_owned(), value);
         }
         Ok(())
@@ -301,7 +303,8 @@ fn reference_value(value: &str) -> bool {
         .is_some_and(|name| valid_name(name.trim()))
 }
 
-fn credential_field(name: &str) -> bool {
+/// Whether a header or query parameter of this name normally holds a credential.
+pub fn credential_field(name: &str) -> bool {
     let name = name.trim().to_ascii_lowercase().replace('_', "-");
     matches!(
         name.as_str(),

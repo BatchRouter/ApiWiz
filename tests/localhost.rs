@@ -287,7 +287,7 @@ fn collection_errors_escape_control_characters() {
     let collection = temp.path().join("collection.json");
     std::fs::write(
         &collection,
-        r#"{"requests":[{"name":"example","request":{"auth":{"type":"\u001b]0;title\u0007"}}}]}"#,
+        r#"{"requests":[{"name":"example","request":{"auth":{"type":"\u001b]0;title\u0007\n\tawz: sent"}}}]}"#,
     )
     .unwrap();
     let output = cli()
@@ -348,8 +348,20 @@ fn a_process_variable_without_utf8_is_not_shown() {
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
     let diagnostic = String::from_utf8(output.stderr).unwrap();
-    assert!(diagnostic.contains("APIWIZ_FIXTURE has no UTF-8 value"));
+    assert!(diagnostic.contains("APIWIZ_FIXTURE is not valid UTF-8"));
     assert!(!diagnostic.contains("synthetic"));
+}
+
+#[test]
+fn a_missing_process_variable_is_reported_as_not_set() {
+    let output = cli()
+        .args(["GET", "http://127.0.0.1:9", "--bearer-env", "APIWIZ_UNSET"])
+        .env_remove("APIWIZ_UNSET")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("process variable APIWIZ_UNSET is not set"));
 }
 
 #[test]

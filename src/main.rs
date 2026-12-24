@@ -112,8 +112,10 @@ fn main() -> ExitCode {
     match run(cli.command, command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            // Errors can quote text from a collection file.
-            let message = escape_controls(&format!("{error:#}"));
+            // Errors can quote text from a collection file. Keep them on one line.
+            let message = escape_controls(&format!("{error:#}"))
+                .replace('\n', "\\n")
+                .replace('\t', "\\t");
             let _ = writeln!(io::stderr().lock(), "{command_name}: {message}");
             ExitCode::FAILURE
         }
