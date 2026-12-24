@@ -65,7 +65,7 @@ impl Default for Request {
 }
 
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Environment {
     pub variables: BTreeMap<String, String>,
 }
@@ -199,7 +199,9 @@ impl Collection {
             validate_template(&item.request).with_context(|| format!("request {:?}", item.name))?;
         }
         let path = path.as_ref();
-        let parent = path
+        // Replace the file a link points to, and keep the link.
+        let target = path.canonicalize().unwrap_or_else(|_| path.to_owned());
+        let parent = target
             .parent()
             .filter(|path| !path.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
@@ -212,12 +214,24 @@ impl Collection {
             writeln!(writer)?;
             writer.flush()?;
         }
+        #[cfg(unix)]
+        if let Ok(existing) = std::fs::metadata(&target) {
+            staged
+                .as_file()
+                .set_permissions(existing.permissions())
+                .context("could not keep the permissions of the collection file")?;
+        }
         ensure!(
             staged.as_file().metadata()?.len() <= MAX_PROJECT_BYTES as u64,
             "collection exceeds the supported size"
         );
+        // Without this a power cut can leave an empty file in place of the old one.
         staged
-            .persist(path)
+            .as_file()
+            .sync_all()
+            .with_context(|| format!("could not save {}", path.display()))?;
+        staged
+            .persist(&target)
             .map_err(|error| error.error)
             .with_context(|| format!("could not save {}", path.display()))?;
         Ok(())
@@ -251,12 +265,25 @@ fn read_project(path: &Path) -> Result<Vec<u8>> {
         "{} exceeds the supported file size",
         path.display()
     );
+    // Some Windows editors start UTF-8 files with a byte order mark.
+    if bytes.starts_with(b"\xEF\xBB\xBF") {
+        bytes.drain(..3);
+    }
     Ok(bytes)
 }
 
 fn validate_template(request: &Request) -> Result<()> {
     for pair in request.headers.iter().chain(&request.query) {
-        if credential_field(&pair.name) && !reference_value(&pair.value) {
+        let cookie = ["cookie", "set-cookie"].iter().any(|name| {
+            pair.name
+                .trim()
+                .replace('_', "-")
+                .eq_ignore_ascii_case(name)
+        });
+        if credential_field(&pair.name)
+            && !reference_value(&pair.value)
+            && !(cookie && cookie_references(&pair.value))
+        {
             bail!(
                 "replace the literal credential in {:?} with a variable placeholder before saving",
                 pair.name
@@ -291,15 +318,40 @@ fn validate_template(request: &Request) -> Result<()> {
     Ok(())
 }
 
+/// A placeholder, alone or after an authentication scheme, so no secret is in the text.
 fn reference_value(value: &str) -> bool {
     let value = value.trim();
-    let value = value
-        .strip_prefix("Bearer ")
-        .or_else(|| value.strip_prefix("Basic "))
-        .unwrap_or(value);
-    value
+    let secret = match value.split_once(' ') {
+        Some((scheme, rest))
+            if ["bearer", "basic", "token", "apikey"]
+                .iter()
+                .any(|known| scheme.eq_ignore_ascii_case(known)) =>
+        {
+            rest
+        }
+        _ => value,
+    };
+    placeholder(secret)
+}
+
+/// Cookies such as `session={{SID}}; csrf={{CSRF}}`, with a placeholder for every value.
+fn cookie_references(value: &str) -> bool {
+    let mut pairs = value
+        .split(';')
+        .map(str::trim)
+        .filter(|pair| !pair.is_empty())
+        .peekable();
+    pairs.peek().is_some()
+        && pairs.all(|pair| {
+            pair.split_once('=')
+                .is_some_and(|(name, value)| valid_name(name.trim()) && placeholder(value))
+        })
+}
+
+fn placeholder(text: &str) -> bool {
+    text.trim()
         .strip_prefix("{{")
-        .and_then(|value| value.strip_suffix("}}"))
+        .and_then(|text| text.strip_suffix("}}"))
         .is_some_and(|name| valid_name(name.trim()))
 }
 
@@ -313,26 +365,23 @@ pub fn credential_field(name: &str) -> bool {
             | "cookie"
             | "set-cookie"
             | "key"
-            | "apikey"
             | "token"
             | "password"
             | "secret"
-    ) || [
-        "api-key",
-        "auth-key",
-        "access-token",
-        "auth-token",
-        "private-token",
-        "refresh-token",
-        "security-token",
-        "vault-token",
-        "client-secret",
-    ]
-    .iter()
-    .any(|suffix| {
-        name == *suffix
-            || name
-                .strip_suffix(suffix)
-                .is_some_and(|prefix| prefix.ends_with('-'))
-    })
+    ) || name.ends_with("apikey")
+        || name.ends_with("-token")
+        || [
+            "api-key",
+            "auth-key",
+            "access-key",
+            "secret-key",
+            "client-secret",
+        ]
+        .iter()
+        .any(|suffix| {
+            name == *suffix
+                || name
+                    .strip_suffix(suffix)
+                    .is_some_and(|prefix| prefix.ends_with('-'))
+        })
 }

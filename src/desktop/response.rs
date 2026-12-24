@@ -1,4 +1,4 @@
-use apiwiz::Response;
+use apiwiz::{Response, indent_json};
 use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, TextEdit, Ui};
 use wiz_ui::{Button, Icon, Role};
 
@@ -24,9 +24,8 @@ impl Capture {
     pub(super) fn new(response: Response) -> Self {
         let raw = response.body_text().into_owned();
         let pretty = (!response.truncated && raw.len() <= MAX_FORMATTED_INPUT)
-            .then(|| super::request::format_json(&raw).ok())
-            .flatten()
-            .filter(|json| json.len() <= MAX_FORMATTED_OUTPUT);
+            .then(|| indent_json(&raw, MAX_FORMATTED_OUTPUT).ok().flatten())
+            .flatten();
         Self {
             response,
             raw,

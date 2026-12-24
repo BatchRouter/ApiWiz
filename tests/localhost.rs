@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use apiwiz::{Auth, Collection, Header, NamedRequest, Request};
+use apiwiz::{Auth, Collection, Environment, Header, NamedRequest, Request};
 use serde_json::Value;
 
 fn cli() -> Command {
@@ -503,11 +503,95 @@ fn collection_save_recognizes_provider_credential_names() {
         "X-Amz-Security-Token",
         "X-Auth-Key",
         "apikey",
+        "X-Apikey",
+        "X-Api-Token",
+        "X-Gitlab-Token",
+        "X-Access-Key",
+        "X-Secret-Key",
     ] {
         assert!(save(name, "dummy-literal").is_err(), "{name}");
         save(name, "{{APIWIZ_TOKEN}}").unwrap();
     }
     save("Idempotency-Key", "example-1").unwrap();
+}
+
+#[test]
+fn collection_save_accepts_placeholders_and_no_secret_next_to_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("collection.json");
+    let save = |name: &str, value: &str| {
+        let item = NamedRequest {
+            name: "request".into(),
+            request: Request {
+                url: "{{BASE_URL}}/items".into(),
+                headers: vec![Header {
+                    name: name.into(),
+                    value: value.into(),
+                }],
+                ..Request::default()
+            },
+        };
+        Collection {
+            requests: vec![item],
+        }
+        .save(&path)
+    };
+    for value in ["token {{T}}", "Token {{T}}", "bearer {{T}}", "ApiKey {{T}}"] {
+        save("Authorization", value).unwrap();
+    }
+    save("Cookie", "session={{SID}}").unwrap();
+    save("Cookie", "a={{A}}; b={{B}};").unwrap();
+    for (name, value) in [
+        ("Authorization", "token abc123"),
+        ("Authorization", "abc123 {{T}}"),
+        ("Authorization", "c2VjcmV0= {{T}}"),
+        ("Authorization", "c2VjcmV0={{T}}"),
+        ("Authorization", "{{A}} abc123 {{B}}"),
+        ("Cookie", "session=abc; x={{Y}}"),
+        ("Cookie", "x={{Y}}; abc123"),
+        ("Cookie", "x={{Y}}abc123"),
+        ("Cookie", ";"),
+    ] {
+        assert!(save(name, value).is_err(), "{name}: {value}");
+    }
+}
+
+#[test]
+fn a_byte_order_mark_is_accepted_and_a_flat_environment_is_not() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("file.json");
+    std::fs::write(&path, "\u{feff}{\"variables\":{\"A\":\"b\"}}").unwrap();
+    assert_eq!(Environment::load(&path).unwrap().variables["A"], "b");
+    std::fs::write(&path, "\u{feff}{\"requests\":[]}").unwrap();
+    assert!(Collection::load(&path).unwrap().requests.is_empty());
+    std::fs::write(&path, r#"{"TOKEN":"synthetic-value"}"#).unwrap();
+    let error = Environment::load(&path).err().unwrap().to_string();
+    assert!(error.contains("\"variables\"") && !error.contains("synthetic-value"));
+}
+
+#[cfg(unix)]
+#[test]
+fn collection_save_keeps_a_link_and_the_file_permissions() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let temp = tempfile::tempdir().unwrap();
+    let (file, link) = (temp.path().join("real.json"), temp.path().join("link.json"));
+    std::fs::write(&file, r#"{"requests":[]}"#).unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    symlink("real.json", &link).unwrap();
+    let item = NamedRequest {
+        name: "saved".into(),
+        request: Request::default(),
+    };
+    Collection {
+        requests: vec![item],
+    }
+    .save(&link)
+    .unwrap();
+    assert!(link.is_symlink());
+    assert_eq!(Collection::load(&file).unwrap().requests.len(), 1);
+    let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o644);
 }
 
 #[test]

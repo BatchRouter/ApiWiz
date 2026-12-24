@@ -1,4 +1,7 @@
-use apiwiz::{Auth, BodyFormat, Environment, Header, Request, credential_field};
+use apiwiz::{
+    Auth, BodyFormat, Environment, Header, MAX_REQUEST_BYTES, Request, credential_field,
+    indent_json,
+};
 use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, TextEdit, Ui};
 use wiz_ui::{Button, Icon, Role};
 
@@ -457,7 +460,8 @@ pub(super) fn prepare_environment(fields: &[Header]) -> Result<Environment, Stri
     Ok(environment)
 }
 
-pub(super) fn format_json(raw: &str) -> Result<String, serde_json::Error> {
-    let value = serde_json::from_str::<serde_json::Value>(raw)?;
-    serde_json::to_string_pretty(&value)
+fn format_json(raw: &str) -> Result<String, serde_json::Error> {
+    // A body too large to send is left as it is.
+    let formatted = indent_json(raw, MAX_REQUEST_BYTES)?;
+    Ok(formatted.unwrap_or_else(|| raw.to_owned()))
 }
