@@ -219,3 +219,57 @@ fn sends_a_real_request_off_the_ui_thread_and_renders_the_response() {
     assert!(visible(&output, "Copy body"));
     server.join().unwrap();
 }
+
+fn named(name: &str) -> apiwiz::NamedRequest {
+    apiwiz::NamedRequest {
+        name: name.into(),
+        request: apiwiz::Request {
+            url: "{{BASE_URL}}".into(),
+            ..Default::default()
+        },
+    }
+}
+
+fn names(app: &App) -> Vec<&str> {
+    let requests = &app.collection.requests;
+    requests.iter().map(|item| item.name.as_str()).collect()
+}
+
+#[test]
+fn saving_and_importing_keep_every_request_under_its_own_name() {
+    let context = egui::Context::default();
+    let mut app = test_app(&context);
+    app.store_request(named("Get user"));
+    app.store_request(named("Get user"));
+    app.store_request(named("Delete user"));
+    app.selected = None;
+    app.store_request(named("Get user"));
+    assert_eq!(names(&app), ["Get user", "Delete user", "Get user 2"]);
+
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("collection.json");
+    app.save_collection(&path);
+    app.load_collection(&path);
+    assert_eq!(app.collection.requests.len(), 6);
+    app.save_collection(&path);
+    assert!(matches!(app.collection_notice, Some((_, false))));
+}
+
+#[test]
+fn a_refused_export_says_what_to_change() {
+    let context = egui::Context::default();
+    let mut app = test_app(&context);
+    let mut item = named("Login");
+    item.request.headers.push(Header {
+        name: "X-Api-Key".into(),
+        value: "dummy-literal".into(),
+    });
+    app.store_request(item);
+    let folder = tempfile::tempdir().unwrap();
+    app.save_collection(&folder.path().join("collection.json"));
+    let (notice, failed) = app.collection_notice.as_ref().unwrap();
+    assert!(
+        *failed && notice.contains("variable placeholder"),
+        "{notice}"
+    );
+}
