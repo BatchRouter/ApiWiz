@@ -2,7 +2,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
 
-use apiwiz::Header;
+use crate::Header;
 use eframe::egui;
 
 use super::{App, PRODUCT, request};
@@ -115,7 +115,7 @@ fn settings_shortcuts_and_search_work_at_compact_width() {
 
 #[test]
 fn editor_validates_named_fields_and_preserves_values() {
-    let mut request = apiwiz::Request {
+    let mut request = crate::Request {
         url: " http://127.0.0.1/ ".into(),
         ..Default::default()
     };
@@ -220,10 +220,10 @@ fn sends_a_real_request_off_the_ui_thread_and_renders_the_response() {
     server.join().unwrap();
 }
 
-fn named(name: &str) -> apiwiz::NamedRequest {
-    apiwiz::NamedRequest {
+fn named(name: &str) -> crate::NamedRequest {
+    crate::NamedRequest {
         name: name.into(),
-        request: apiwiz::Request {
+        request: crate::Request {
             url: "{{BASE_URL}}".into(),
             ..Default::default()
         },

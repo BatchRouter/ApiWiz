@@ -12,6 +12,7 @@ esac
 
 case "$(uname -s):$(uname -m)" in
     Linux:x86_64) target=x86_64-unknown-linux-gnu ;;
+    Linux:aarch64) target=aarch64-unknown-linux-gnu ;;
     Darwin:x86_64) target=x86_64-apple-darwin ;;
     Darwin:arm64) target=aarch64-apple-darwin ;;
     *) printf 'ApiWiz has no portable package for this platform.\n' >&2; exit 1 ;;
@@ -116,6 +117,7 @@ case "$target" in
         app_binary="$app_destination/Contents/MacOS/awz"
         ditto "$scratch/$app" "$app_stage/$app"
         ln -s "$app_binary" "$staged/awz"
+        ln -s "${app_binary%/awz}/apiwiz" "$staged/apiwiz"
         if [ -e "$app_destination" ] || [ -L "$app_destination" ]; then
             if [ -L "$app_destination" ] || [ ! -f "$app_destination/Contents/MacOS/apiwiz" ]; then
                 printf 'Cannot replace the existing path %s.\n' "$app_destination" >&2
@@ -127,17 +129,16 @@ case "$target" in
         printf 'Installed %s\n' "$app_destination"
         ;;
     *)
-        cp "$downloaded" "$staged/awz"
-        chmod 755 "$staged/awz"
+        cp "$downloaded" "$compatibility" "$staged/"
+        chmod 755 "$staged/awz" "$staged/apiwiz"
         ;;
 esac
-ln -s awz "$staged/apiwiz"
 for name in awz apiwiz; do
     mv -f "$staged/$name" "$bin_dir/$name"
     printf 'Installed %s\n' "$bin_dir/$name"
 done
 
-if [ "$target" = x86_64-unknown-linux-gnu ]; then
+if [ "$(uname -s)" = Linux ]; then
     case "${XDG_DATA_HOME:-}" in
         /*) data_dir=$XDG_DATA_HOME ;;
         *) [ -n "${HOME:-}" ] || exit 0

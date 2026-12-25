@@ -1,4 +1,4 @@
-use apiwiz::{Response, indent_json};
+use crate::{Response, indent_json};
 use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, TextEdit, Ui};
 use wiz_ui::{Button, Icon, Role};
 
@@ -236,7 +236,7 @@ fn show_body(ui: &mut Ui, body: &str) {
         });
 }
 
-fn show_headers(ui: &mut Ui, headers: &[apiwiz::Header]) {
+fn show_headers(ui: &mut Ui, headers: &[crate::Header]) {
     ScrollArea::vertical()
         .id_salt("response_headers_scroll")
         .auto_shrink([false, false])

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use apiwiz::ClientOptions;
+use crate::ClientOptions;
 use eframe::egui::{self, Frame, Margin, Ui, vec2};
 use wiz_ui::settings::{SettingsPage, settings_card, settings_view};
 
