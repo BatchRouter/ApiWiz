@@ -1,4 +1,4 @@
-use apiwiz::{
+use crate::{
     Auth, BodyFormat, Environment, Header, MAX_REQUEST_BYTES, Request, credential_field,
     indent_json,
 };

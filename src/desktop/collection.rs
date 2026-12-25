@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use apiwiz::{Collection, NamedRequest, Request};
+use crate::{Collection, NamedRequest, Request};
 use eframe::egui::{self, Frame, Key, Margin, RichText, ScrollArea, Ui, vec2};
 use wiz_ui::{Button, Icon};
 

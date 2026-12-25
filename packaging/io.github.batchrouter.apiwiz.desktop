@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=ApiWiz
-Comment=Build and send HTTP requests
-Exec=awz desktop
-Icon=io.github.batchrouter.apiwiz
-Terminal=false
-Categories=Development;

@@ -8,12 +8,16 @@ $ErrorActionPreference = 'Stop'
 if ($Tag -cnotmatch '\Av[0-9]+\.[0-9]+\.[0-9]+\z') {
     throw 'Usage: .\install.ps1 vMAJOR.MINOR.PATCH'
 }
-if ($env:OS -ne 'Windows_NT' -or ($env:PROCESSOR_ARCHITEW6432 -or $env:PROCESSOR_ARCHITECTURE -ne 'AMD64')) {
-    throw 'ApiWiz requires 64-bit PowerShell on x64 Windows for this installer.'
+$target = switch ($env:PROCESSOR_ARCHITECTURE) {
+    'AMD64' { 'x86_64-pc-windows-msvc' }
+    'ARM64' { 'aarch64-pc-windows-msvc' }
+}
+if ($env:OS -ne 'Windows_NT' -or $env:PROCESSOR_ARCHITEW6432 -or !$target) {
+    throw 'ApiWiz requires 64-bit PowerShell on Windows for this installer.'
 }
 
 $version = $Tag.Substring(1)
-$archive = "apiwiz-$version-x86_64-pc-windows-msvc.zip"
+$archive = "apiwiz-$version-$target.zip"
 $release = "https://github.com/BatchRouter/ApiWiz/releases/download/$Tag"
 $directory = Join-Path $env:LOCALAPPDATA 'ApiWiz'
 $destination = Join-Path $directory 'awz.exe'

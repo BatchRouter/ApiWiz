@@ -6,7 +6,7 @@
 
 **[Download the universal installer for ApiWiz (.ewz)](https://github.com/BatchRouter/StartWiz/releases/latest/download/StartWiz-Setup.ewz)**
 
-Windows x64 · macOS Intel and Apple Silicon · Linux x64.
+Windows, macOS and Linux, on x64 and ARM64.
 
 Open the file with [ExeWiz](https://batchrouter.github.io/ExeWiz/). In StartWiz, tick ApiWiz and choose Install. You can also use a native download below. [Installer SHA-256 checksums](https://github.com/BatchRouter/StartWiz/releases/latest/download/SHA256SUMS)
 
@@ -19,29 +19,42 @@ Open the file with [ExeWiz](https://batchrouter.github.io/ExeWiz/). In StartWiz,
 scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket/apiwiz.json
 ```
 
-**macOS Intel or Apple Silicon and Linux x64 · Terminal**
+**macOS and Linux · Terminal**
 
 ```sh
-installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.4/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.4
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.3.0
 ```
 
-The commands install v0.2.4 and verify the downloaded archives. Get an installer or portable package from [Releases](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.2.4) if you prefer a manual download. The Windows location and shortcut below apply to the standalone installer.
+The commands install v0.3.0 and verify the downloaded archives. The Windows location and shortcut below apply to the standalone installer.
 
 <details>
 <summary>Standalone Windows installer and app locations</summary>
 
-Download and run the standalone Windows installer from a folder where you can save the script. [Read the installer](https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.4/install.ps1).
+Download and run the standalone Windows installer from a folder where you can save the script. [Read the installer](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/install.ps1).
 
 ```powershell
-Invoke-WebRequest 'https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.4/install.ps1' -UseBasicParsing -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.4
+Invoke-WebRequest 'https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/install.ps1' -UseBasicParsing -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.3.0
 ```
 
 The Windows installer uses `%LOCALAPPDATA%\ApiWiz` and creates a Start Menu shortcut. Linux and macOS put both commands in `${XDG_BIN_HOME:-$HOME/.local/bin}`. The macOS installer places `ApiWiz.app` in `~/Applications`. Add the CLI directory to `PATH` and run `awz --version` to verify the installation. Open the desktop app with `awz desktop`, its launcher, or the macOS app bundle. The Linux GUI needs OpenGL and an X11 or Wayland desktop session.
 
-**Linux AppImage.** Download the [x64 AppImage](https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.4/apiwiz-0.2.4-x86_64-unknown-linux-gnu.AppImage), make it executable with `chmod +x` and open it. It needs no installation or administrator rights. Add `awz` arguments after the filename to use the command line. If your system has no FUSE, add `--appimage-extract-and-run` as the first argument. AppImage tools such as [AppManager](https://github.com/kem-a/AppManager) and [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) can update it to the latest release.
+On Linux, the AppImage needs no installation or administrator rights. Make it executable with `chmod +x` and open it. Add `awz` arguments after the filename to use the command line. If your system has no FUSE, add `--appimage-extract-and-run` as the first argument. AppImage tools such as [AppManager](https://github.com/kem-a/AppManager) and [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) can update it to the latest release.
 
 </details>
+
+### Downloads
+
+| System | Installer | Without installing |
+| --- | --- | --- |
+| Every system, with [ExeWiz](https://github.com/BatchRouter/ExeWiz) | [ApiWiz-Setup.ewz](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/ApiWiz-Setup.ewz) |  |
+| Windows x64 | [Setup](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-windows-x64-setup.exe) | [ZIP](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-x86_64-pc-windows-msvc.zip) |
+| Windows ARM64 | [Setup](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-windows-arm64-setup.exe) | [ZIP](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-aarch64-pc-windows-msvc.zip) |
+| macOS 11 or later | [Disk image](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-macos-universal.dmg), [Package](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-macos-universal.pkg) | [Apple silicon](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-aarch64-apple-darwin.tar.gz), [Intel](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-x86_64-apple-darwin.tar.gz) |
+| Linux x64 | [DEB](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-linux-x64.deb), [RPM](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-linux-x64.rpm) | [AppImage](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-x86_64-unknown-linux-gnu.AppImage), [tar.gz](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-x86_64-unknown-linux-gnu.tar.gz) |
+| Linux ARM64 | [DEB](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-linux-arm64.deb), [RPM](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-linux-arm64.rpm) | [AppImage](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-aarch64-unknown-linux-gnu.AppImage), [tar.gz](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-aarch64-unknown-linux-gnu.tar.gz) |
+
+The Windows setup, DEB and RPM put ApiWiz in the app menu and `awz` on your `PATH`. On macOS every file has the app, and the package also puts the commands on your `PATH`. [SHA256SUMS](https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/SHA256SUMS) lists the checksum of every file. The programs are not signed by Microsoft or Apple, so your system can warn when you open one. On Linux you need glibc 2.35 or later and OpenGL.
 
 [Website](https://batchrouter.github.io/ApiWiz/) · [Downloads](https://github.com/BatchRouter/ApiWiz/releases) · [Docs](https://batchrouter.github.io/DocWiz/apiwiz/) · [Contribute](CONTRIBUTING.md)
 
@@ -82,7 +95,7 @@ With a local test server, the quick-start request and the same request run from 
 
 ## Build from source
 
-Use Rust 1.92 or newer and your platform's native build tools. The [native release workflow](.github/workflows/native-release.yml) lists the Mesa, X11, and Wayland packages used by the Ubuntu desktop build. Build and verify from this repository.
+Use Rust 1.92 or newer and your platform's native build tools. [BuildWiz](https://github.com/BatchRouter/BuildWiz/blob/main/scripts/app.py) lists the Mesa, X11, and Wayland packages used by the Ubuntu desktop build as `LINUX_BUILD`. Build and verify from this repository.
 
 ```sh
 cargo build --locked --release
