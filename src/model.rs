@@ -187,8 +187,15 @@ pub struct Collection {
 impl Collection {
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
-        let collection: Self = serde_json::from_slice(&read_project(path)?)
-            .with_context(|| format!("invalid JSON in {}", path.display()))?;
+        // JSON type errors quote the unexpected value, which can be a credential here.
+        let collection: Self = serde_json::from_slice(&read_project(path)?).map_err(|error| {
+            anyhow!(
+                "invalid collection JSON in {} at line {} column {}. Use a list under \"requests\"",
+                path.display(),
+                error.line(),
+                error.column()
+            )
+        })?;
         collection.validate_names()?;
         Ok(collection)
     }
@@ -319,8 +326,12 @@ fn validate_template(request: &Request) -> Result<()> {
 }
 
 /// A placeholder, alone or after an authentication scheme, so no secret is in the text.
+/// Neither is one in a switch such as `include_secret=true`.
 fn reference_value(value: &str) -> bool {
     let value = value.trim();
+    if matches!(value, "true" | "false") {
+        return true;
+    }
     let secret = match value.split_once(' ') {
         Some((scheme, rest))
             if ["bearer", "basic", "token", "apikey"]
@@ -358,6 +369,17 @@ fn placeholder(text: &str) -> bool {
 /// Whether a header or query parameter of this name normally holds a credential.
 pub fn credential_field(name: &str) -> bool {
     let name = name.trim().to_ascii_lowercase().replace('_', "-");
+    let ends_with_words = |words: &str| {
+        name.strip_suffix(words)
+            .is_some_and(|prefix| prefix.is_empty() || prefix.ends_with('-'))
+    };
+    // These name a place in a list of results.
+    if ["page-token", "next-token", "continuation-token"]
+        .into_iter()
+        .any(ends_with_words)
+    {
+        return false;
+    }
     matches!(
         name.as_str(),
         "authorization"
@@ -368,20 +390,21 @@ pub fn credential_field(name: &str) -> bool {
             | "token"
             | "password"
             | "secret"
-    ) || name.ends_with("apikey")
-        || name.ends_with("-token")
-        || [
-            "api-key",
-            "auth-key",
-            "access-key",
-            "secret-key",
-            "client-secret",
-        ]
-        .iter()
-        .any(|suffix| {
-            name == *suffix
-                || name
-                    .strip_suffix(suffix)
-                    .is_some_and(|prefix| prefix.ends_with('-'))
-        })
+    ) || [
+        "apikey",
+        "accesstoken",
+        "authtoken",
+        "idtoken",
+        "refreshtoken",
+        "clientsecret",
+        "passwd",
+        "-token",
+        "-password",
+        "-secret",
+    ]
+    .iter()
+    .any(|suffix| name.ends_with(suffix))
+        || ["api-key", "auth-key", "access-key", "secret-key"]
+            .into_iter()
+            .any(ends_with_words)
 }

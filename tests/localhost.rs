@@ -284,7 +284,13 @@ fn a_collection_cannot_read_process_variables_without_explicit_allowlist() {
 #[test]
 fn collection_errors_escape_control_characters() {
     let temp = tempfile::tempdir().unwrap();
-    let collection = temp.path().join("collection.json");
+    // Windows allows no such characters in a file name.
+    let name = if cfg!(unix) {
+        "collection\u{1b}]0;title\u{7}.json"
+    } else {
+        "collection.json"
+    };
+    let collection = temp.path().join(name);
     std::fs::write(
         &collection,
         r#"{"requests":[{"name":"example","request":{"auth":{"type":"\u001b]0;title\u0007\n\tawz: sent"}}}]}"#,
@@ -298,7 +304,7 @@ fn collection_errors_escape_control_characters() {
         .unwrap();
     assert_eq!(output.status.code(), Some(1));
     let diagnostic = String::from_utf8(output.stderr).unwrap();
-    assert!(diagnostic.contains("unknown variant"));
+    assert!(diagnostic.contains("invalid collection JSON"));
     assert!(!diagnostic.trim_end().contains(char::is_control));
 }
 
@@ -508,11 +514,20 @@ fn collection_save_recognizes_provider_credential_names() {
         "X-Gitlab-Token",
         "X-Access-Key",
         "X-Secret-Key",
+        "X-Password",
+        "X-Client-Secret",
+        "accessToken",
+        "clientSecret",
+        "X-Statuspage-Token",
     ] {
         assert!(save(name, "dummy-literal").is_err(), "{name}");
         save(name, "{{APIWIZ_TOKEN}}").unwrap();
     }
     save("Idempotency-Key", "example-1").unwrap();
+    for name in ["X-Page-Token", "next_page_token", "Continuation-Token"] {
+        save(name, "place-in-a-list").unwrap();
+    }
+    save("include_secret", "true").unwrap();
 }
 
 #[test]
@@ -554,6 +569,16 @@ fn collection_save_accepts_placeholders_and_no_secret_next_to_them() {
     ] {
         assert!(save(name, value).is_err(), "{name}: {value}");
     }
+}
+
+#[test]
+fn collection_errors_do_not_quote_the_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("collection.json");
+    std::fs::write(&path, r#"{"requests": "dummy-literal"}"#).unwrap();
+    let error = format!("{:#}", Collection::load(&path).err().unwrap());
+    assert!(error.contains("line 1"), "{error}");
+    assert!(!error.contains("dummy-literal"), "{error}");
 }
 
 #[test]
