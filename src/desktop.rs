@@ -9,7 +9,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use apiwiz::{Collection, Header as Field, Request};
+use crate::{Collection, Header as Field, Request};
 use eframe::egui::{self, Frame, Key, Margin, Modifiers, Ui, Vec2, vec2};
 use wiz_ui::settings::SettingsState;
 use wiz_ui::{Button, Header, Icon, Product};
@@ -130,7 +130,7 @@ impl App {
         match thread::Builder::new()
             .name("apiwiz-request".to_owned())
             .spawn(move || {
-                let result = apiwiz::execute(&draft, &environment, options)
+                let result = crate::execute(&draft, &environment, options)
                     .map(Capture::new)
                     .map_err(|error| format!("{error:#}"));
                 let _ = send.send(result);

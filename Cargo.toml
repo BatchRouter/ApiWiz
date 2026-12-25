@@ -1,7 +1,6 @@
 [package]
 name = "apiwiz"
-version = "0.2.4"
-autobins = false
+version = "0.3.0"
 default-run = "awz"
 edition = "2024"
 rust-version = "1.92"
@@ -12,8 +11,9 @@ repository = "https://github.com/BatchRouter/ApiWiz"
 homepage = "https://batchrouter.github.io/ApiWiz/"
 
 [[bin]]
-name = "awz"
-path = "src/main.rs"
+name = "apiwiz-desktop"
+path = "src/bin/apiwiz-desktop.rs"
+required-features = ["desktop"]
 
 [workspace]
 
