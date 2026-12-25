@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use apiwiz::{Auth, Collection, Header, NamedRequest, Request};
+use apiwiz::{Auth, Collection, Environment, Header, NamedRequest, Request};
 use serde_json::Value;
 
 fn cli() -> Command {
@@ -282,6 +282,95 @@ fn a_collection_cannot_read_process_variables_without_explicit_allowlist() {
 }
 
 #[test]
+fn collection_errors_escape_control_characters() {
+    let temp = tempfile::tempdir().unwrap();
+    // Windows allows no such characters in a file name.
+    let name = if cfg!(unix) {
+        "collection\u{1b}]0;title\u{7}.json"
+    } else {
+        "collection.json"
+    };
+    let collection = temp.path().join(name);
+    std::fs::write(
+        &collection,
+        r#"{"requests":[{"name":"example","request":{"auth":{"type":"\u001b]0;title\u0007\n\tawz: sent"}}}]}"#,
+    )
+    .unwrap();
+    let output = cli()
+        .arg("run")
+        .arg(&collection)
+        .arg("example")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("invalid collection JSON"));
+    assert!(!diagnostic.trim_end().contains(char::is_control));
+}
+
+#[test]
+fn environment_file_errors_hide_values() {
+    let temp = tempfile::tempdir().unwrap();
+    let collection = temp.path().join("collection.json");
+    let environment = temp.path().join("environment.json");
+    std::fs::write(
+        &collection,
+        r#"{"requests":[{"name":"example","request":{"url":"http://127.0.0.1:9"}}]}"#,
+    )
+    .unwrap();
+    for (contents, value) in [
+        (r#"{"variables":{"PIN":12345678}}"#, "12345678"),
+        (r#"{"variables":"synthetic-value"}"#, "synthetic-value"),
+    ] {
+        std::fs::write(&environment, contents).unwrap();
+        let output = cli()
+            .arg("run")
+            .arg(&collection)
+            .args(["example", "--env"])
+            .arg(&environment)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let diagnostic = String::from_utf8(output.stderr).unwrap();
+        assert!(diagnostic.contains("environment.json at line 1"));
+        assert!(!diagnostic.contains(value), "{diagnostic}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_process_variable_without_utf8_is_not_shown() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let output = cli()
+        .args([
+            "GET",
+            "http://127.0.0.1:9",
+            "--bearer-env",
+            "APIWIZ_FIXTURE",
+        ])
+        .env("APIWIZ_FIXTURE", OsStr::from_bytes(b"synthetic\xff"))
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("APIWIZ_FIXTURE is not valid UTF-8"));
+    assert!(!diagnostic.contains("synthetic"));
+}
+
+#[test]
+fn a_missing_process_variable_is_reported_as_not_set() {
+    let output = cli()
+        .args(["GET", "http://127.0.0.1:9", "--bearer-env", "APIWIZ_UNSET"])
+        .env_remove("APIWIZ_UNSET")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert!(diagnostic.contains("process variable APIWIZ_UNSET is not set"));
+}
+
+#[test]
 fn total_deadline_covers_a_trickling_response_body() {
     let (endpoint, worker) = server_with(|mut stream| {
         stream
@@ -392,6 +481,142 @@ fn collection_save_refuses_literals_without_replacing_a_previous_file() {
             .unwrap()
             .contains("dummy-literal")
     );
+}
+
+#[test]
+fn collection_save_recognizes_provider_credential_names() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("collection.json");
+    let save = |name: &str, value: &str| {
+        Collection {
+            requests: vec![NamedRequest {
+                name: "request".into(),
+                request: Request {
+                    url: "{{BASE_URL}}/items".into(),
+                    headers: vec![Header {
+                        name: name.into(),
+                        value: value.into(),
+                    }],
+                    ..Request::default()
+                },
+            }],
+        }
+        .save(&path)
+    };
+    for name in [
+        "PRIVATE-TOKEN",
+        "X-Vault-Token",
+        "X-Amz-Security-Token",
+        "X-Auth-Key",
+        "apikey",
+        "X-Apikey",
+        "X-Api-Token",
+        "X-Gitlab-Token",
+        "X-Access-Key",
+        "X-Secret-Key",
+        "X-Password",
+        "X-Client-Secret",
+        "accessToken",
+        "clientSecret",
+        "X-Statuspage-Token",
+    ] {
+        assert!(save(name, "dummy-literal").is_err(), "{name}");
+        save(name, "{{APIWIZ_TOKEN}}").unwrap();
+    }
+    save("Idempotency-Key", "example-1").unwrap();
+    for name in ["X-Page-Token", "next_page_token", "Continuation-Token"] {
+        save(name, "place-in-a-list").unwrap();
+    }
+    save("include_secret", "true").unwrap();
+}
+
+#[test]
+fn collection_save_accepts_placeholders_and_no_secret_next_to_them() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("collection.json");
+    let save = |name: &str, value: &str| {
+        let item = NamedRequest {
+            name: "request".into(),
+            request: Request {
+                url: "{{BASE_URL}}/items".into(),
+                headers: vec![Header {
+                    name: name.into(),
+                    value: value.into(),
+                }],
+                ..Request::default()
+            },
+        };
+        Collection {
+            requests: vec![item],
+        }
+        .save(&path)
+    };
+    for value in ["token {{T}}", "Token {{T}}", "bearer {{T}}", "ApiKey {{T}}"] {
+        save("Authorization", value).unwrap();
+    }
+    save("Cookie", "session={{SID}}").unwrap();
+    save("Cookie", "a={{A}}; b={{B}};").unwrap();
+    for (name, value) in [
+        ("Authorization", "token abc123"),
+        ("Authorization", "abc123 {{T}}"),
+        ("Authorization", "c2VjcmV0= {{T}}"),
+        ("Authorization", "c2VjcmV0={{T}}"),
+        ("Authorization", "{{A}} abc123 {{B}}"),
+        ("Cookie", "session=abc; x={{Y}}"),
+        ("Cookie", "x={{Y}}; abc123"),
+        ("Cookie", "x={{Y}}abc123"),
+        ("Cookie", ";"),
+    ] {
+        assert!(save(name, value).is_err(), "{name}: {value}");
+    }
+}
+
+#[test]
+fn collection_errors_do_not_quote_the_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("collection.json");
+    std::fs::write(&path, r#"{"requests": "dummy-literal"}"#).unwrap();
+    let error = format!("{:#}", Collection::load(&path).err().unwrap());
+    assert!(error.contains("line 1"), "{error}");
+    assert!(!error.contains("dummy-literal"), "{error}");
+}
+
+#[test]
+fn a_byte_order_mark_is_accepted_and_a_flat_environment_is_not() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("file.json");
+    std::fs::write(&path, "\u{feff}{\"variables\":{\"A\":\"b\"}}").unwrap();
+    assert_eq!(Environment::load(&path).unwrap().variables["A"], "b");
+    std::fs::write(&path, "\u{feff}{\"requests\":[]}").unwrap();
+    assert!(Collection::load(&path).unwrap().requests.is_empty());
+    std::fs::write(&path, r#"{"TOKEN":"synthetic-value"}"#).unwrap();
+    let error = Environment::load(&path).err().unwrap().to_string();
+    assert!(error.contains("\"variables\"") && !error.contains("synthetic-value"));
+}
+
+#[cfg(unix)]
+#[test]
+fn collection_save_keeps_a_link_and_the_file_permissions() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let temp = tempfile::tempdir().unwrap();
+    let (file, link) = (temp.path().join("real.json"), temp.path().join("link.json"));
+    std::fs::write(&file, r#"{"requests":[]}"#).unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+    symlink("real.json", &link).unwrap();
+    let item = NamedRequest {
+        name: "saved".into(),
+        request: Request::default(),
+    };
+    Collection {
+        requests: vec![item],
+    }
+    .save(&link)
+    .unwrap();
+    assert!(link.is_symlink());
+    assert_eq!(Collection::load(&file).unwrap().requests.len(), 1);
+    let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o644);
 }
 
 #[test]

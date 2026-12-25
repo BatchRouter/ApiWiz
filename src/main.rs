@@ -112,7 +112,11 @@ fn main() -> ExitCode {
     match run(cli.command, command) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            let _ = writeln!(io::stderr().lock(), "{command_name}: {error:#}");
+            // Errors can quote text from a collection file. Keep them on one line.
+            let message = escape_controls(&format!("{error:#}"))
+                .replace('\n', "\\n")
+                .replace('\t', "\\t");
+            let _ = writeln!(io::stderr().lock(), "{command_name}: {message}");
             ExitCode::FAILURE
         }
     }
@@ -293,8 +297,19 @@ fn print_response(
         if matches!(body, std::borrow::Cow::Owned(_)) {
             envelope["body_base64"] = serde_json::Value::String(STANDARD.encode(&response.body));
         }
-        serde_json::to_writer(&mut *out, &envelope)?;
-        writeln!(out)?;
+        let mut encoded = serde_json::to_string(&envelope)?;
+        // JSON leaves these controls literal. The escaped form decodes to the same text.
+        if terminal && encoded.contains(char::is_control) {
+            encoded = encoded.chars().fold(String::new(), |mut text, ch| {
+                if ch.is_control() {
+                    text.push_str(&format!("\\u{:04x}", ch as u32));
+                } else {
+                    text.push(ch);
+                }
+                text
+            });
+        }
+        writeln!(out, "{encoded}")?;
     } else {
         let cutoff = if response.truncated {
             " (truncated)"
@@ -311,15 +326,7 @@ fn print_response(
         if !response.body.is_empty() {
             let display = response.pretty_body();
             if terminal {
-                let mut escaped = String::with_capacity(display.len());
-                for ch in display.chars() {
-                    if ch.is_control() && !matches!(ch, '\n' | '\t') {
-                        escaped.extend(ch.escape_default());
-                    } else {
-                        escaped.push(ch);
-                    }
-                }
-                writeln!(out, "{escaped}")?;
+                writeln!(out, "{}", escape_controls(&display))?;
             } else {
                 writeln!(out, "{display}")?;
             }
@@ -329,6 +336,18 @@ fn print_response(
     Ok(())
 }
 
+fn escape_controls(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for ch in text.chars() {
+        if ch.is_control() && !matches!(ch, '\n' | '\t') {
+            escaped.extend(ch.escape_default());
+        } else {
+            escaped.push(ch);
+        }
+    }
+    escaped
+}
+
 fn broken_pipe(error: &anyhow::Error) -> bool {
     error
         .downcast_ref::<io::Error>()
@@ -336,4 +355,36 @@ fn broken_pipe(error: &anyhow::Error) -> bool {
         || error
             .downcast_ref::<serde_json::Error>()
             .is_some_and(|error| error.io_error_kind() == Some(io::ErrorKind::BrokenPipe))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminal_output_escapes_controls_from_the_server() {
+        let text = "\u{1b}[2J\u{9b}31m\u{7f}\tplain\n";
+        let response = Response {
+            status: 200,
+            url: "http://127.0.0.1/".into(),
+            headers: vec![Header {
+                name: "x-fixture".into(),
+                value: text.into(),
+            }],
+            body: text.into(),
+            elapsed_ms: 1,
+            truncated: false,
+        };
+        for json in [false, true] {
+            let mut out = Vec::new();
+            print_response(&mut out, &response, json, true).unwrap();
+            let shown = String::from_utf8(out).unwrap();
+            assert!(!shown.contains(|ch: char| ch.is_control() && !matches!(ch, '\n' | '\t')));
+            if json {
+                let envelope: serde_json::Value = serde_json::from_str(&shown).unwrap();
+                assert_eq!(envelope["body"], text);
+                assert_eq!(envelope["headers"][0]["value"], text);
+            }
+        }
+    }
 }

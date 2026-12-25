@@ -22,24 +22,24 @@ scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket
 **macOS Intel or Apple Silicon and Linux x64 · Terminal**
 
 ```sh
-installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.2/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.2
+installer=$(curl -q -fsSL --proto '=https' --proto-redir '=https' https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.3/install.sh) && [ -n "$installer" ] && sh -c "$installer" sh v0.2.3
 ```
 
-The commands install v0.2.2 and verify the downloaded archives. Get an installer or portable package from [Releases](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.2.2) if you prefer a manual download. The Windows location and shortcut below apply to the standalone installer.
+The commands install v0.2.3 and verify the downloaded archives. Get an installer or portable package from [Releases](https://github.com/BatchRouter/ApiWiz/releases/tag/v0.2.3) if you prefer a manual download. The Windows location and shortcut below apply to the standalone installer.
 
 <details>
 <summary>Standalone Windows installer and app locations</summary>
 
-Download and run the standalone Windows installer from a folder where you can save the script. [Read the installer](https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.2/install.ps1).
+Download and run the standalone Windows installer from a folder where you can save the script. [Read the installer](https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.3/install.ps1).
 
 ```powershell
-Invoke-WebRequest 'https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.2/install.ps1' -UseBasicParsing -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.2
+Invoke-WebRequest 'https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.3/install.ps1' -UseBasicParsing -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 v0.2.3
 ```
 
 The Windows installer uses `%LOCALAPPDATA%\ApiWiz` and creates a Start Menu shortcut. Linux and macOS put both commands in `${XDG_BIN_HOME:-$HOME/.local/bin}`. The macOS installer places `ApiWiz.app` in `~/Applications`. Add the CLI directory to `PATH` and run `awz --version` to verify the installation. Open the desktop app with `awz desktop`, its launcher, or the macOS app bundle. The Linux GUI needs OpenGL and an X11 or Wayland desktop session.
 
-**Linux AppImage.** Download the [x64 AppImage](https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.2/apiwiz-0.2.2-x86_64-unknown-linux-gnu.AppImage), make it executable with `chmod +x` and open it. It needs no installation or administrator rights. Add `awz` arguments after the filename to use the command line. If your system has no FUSE, add `--appimage-extract-and-run` as the first argument. AppImage tools such as [AppManager](https://github.com/kem-a/AppManager) and [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) can update it to the latest release.
+**Linux AppImage.** Download the [x64 AppImage](https://github.com/BatchRouter/ApiWiz/releases/download/v0.2.3/apiwiz-0.2.3-x86_64-unknown-linux-gnu.AppImage), make it executable with `chmod +x` and open it. It needs no installation or administrator rights. Add `awz` arguments after the filename to use the command line. If your system has no FUSE, add `--appimage-extract-and-run` as the first argument. AppImage tools such as [AppManager](https://github.com/kem-a/AppManager) and [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate) can update it to the latest release.
 
 </details>
 
@@ -92,6 +92,8 @@ cargo test --locked
 ```
 
 For a CLI-only binary, run `cargo build --locked --release --no-default-features`.
+
+To see changes in the window while you write them, use [live mode](https://github.com/BatchRouter/CoreWiz/blob/dev/AI/instructions/live.md) from CoreWiz.
 
 ## The Wiz family
 

@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use apiwiz::{Collection, NamedRequest, Request};
 use eframe::egui::{self, Frame, Key, Margin, RichText, ScrollArea, Ui, vec2};
 use wiz_ui::{Button, Icon};
@@ -127,15 +129,21 @@ impl App {
         else {
             return;
         };
-        match Collection::load(&path) {
+        self.load_collection(&path);
+    }
+
+    pub(super) fn load_collection(&mut self, path: &Path) {
+        match Collection::load(path) {
             Ok(collection) => {
                 let count = collection.requests.len();
-                self.collection.requests.extend(collection.requests);
+                for item in collection.requests {
+                    self.add_request(item);
+                }
                 self.collection_notice = Some((format!("Imported {count} requests."), false));
             }
             Err(error) => {
                 self.collection_notice =
-                    Some((format!("Could not import collection. {error}"), true));
+                    Some((format!("Could not import collection. {error:#}"), true));
             }
         }
     }
@@ -148,7 +156,11 @@ impl App {
         else {
             return;
         };
-        match self.collection.save(&path) {
+        self.save_collection(&path);
+    }
+
+    pub(super) fn save_collection(&mut self, path: &Path) {
+        match self.collection.save(path) {
             Ok(()) => {
                 self.collection_name = path
                     .file_name()
@@ -157,7 +169,7 @@ impl App {
             }
             Err(error) => {
                 self.collection_notice =
-                    Some((format!("Could not export collection. {error}"), true));
+                    Some((format!("Could not export collection. {error:#}"), true));
             }
         }
     }
@@ -241,16 +253,10 @@ impl App {
         if response.inner.0 {
             match prepare_request(&self.draft) {
                 Ok(request) => {
-                    let item = NamedRequest {
+                    self.store_request(NamedRequest {
                         name: name.trim().to_owned(),
                         request,
-                    };
-                    if let Some(index) = self.selected {
-                        self.collection.requests[index] = item;
-                    } else {
-                        self.selected = Some(self.collection.requests.len());
-                        self.collection.requests.push(item);
-                    }
+                    });
                     self.collection_notice = None;
                     self.editor_error = None;
                 }
@@ -259,5 +265,32 @@ impl App {
         } else if !response.inner.1 && !response.should_close() {
             self.save_name = Some(name);
         }
+    }
+
+    /// Replace the open request if it keeps its name. Another name adds a new request.
+    pub(super) fn store_request(&mut self, item: NamedRequest) {
+        let open = self
+            .selected
+            .and_then(|index| self.collection.requests.get_mut(index));
+        match open {
+            Some(open) if open.name == item.name => *open = item,
+            _ => {
+                self.selected = Some(self.collection.requests.len());
+                self.add_request(item);
+            }
+        }
+    }
+
+    /// Names must differ for the collection to be exported, so a taken one gets a number.
+    fn add_request(&mut self, mut item: NamedRequest) {
+        let taken = |name: &str| self.collection.requests.iter().any(|r| r.name == name);
+        if taken(&item.name) {
+            let mut number = 2;
+            while taken(&format!("{} {number}", item.name)) {
+                number += 1;
+            }
+            item.name = format!("{} {number}", item.name);
+        }
+        self.collection.requests.push(item);
     }
 }

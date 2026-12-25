@@ -1,11 +1,12 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::env::VarError;
 use std::fs::File;
 use std::io::{BufWriter, Read, Write};
 use std::path::Path;
 
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use reqwest::Url;
-use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize};
 
 const MAX_PROJECT_BYTES: usize = 8 * 1024 * 1024;
 
@@ -64,22 +65,34 @@ impl Default for Request {
 }
 
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, deny_unknown_fields)]
 pub struct Environment {
     pub variables: BTreeMap<String, String>,
 }
 
 impl Environment {
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
-        read_project(path.as_ref())
+        let path = path.as_ref();
+        // JSON type errors quote the unexpected value, which can be a credential here.
+        serde_json::from_slice(&read_project(path)?).map_err(|error| {
+            anyhow!(
+                "invalid environment JSON in {} at line {} column {}. Use text values under \"variables\"",
+                path.display(),
+                error.line(),
+                error.column()
+            )
+        })
     }
 
     /// Import one explicitly selected variable. Project templates only read this map.
     pub fn import_process_variable(&mut self, name: &str) -> Result<()> {
         ensure!(valid_name(name), "expected a variable name");
         if !self.variables.contains_key(name) {
-            let value = std::env::var(name)
-                .with_context(|| format!("process variable {name} has no UTF-8 value"))?;
+            // A VarError for text that isn't UTF-8 would include the value.
+            let value = std::env::var(name).map_err(|error| match error {
+                VarError::NotPresent => anyhow!("process variable {name} is not set"),
+                VarError::NotUnicode(_) => anyhow!("process variable {name} is not valid UTF-8"),
+            })?;
             self.variables.insert(name.to_owned(), value);
         }
         Ok(())
@@ -173,7 +186,16 @@ pub struct Collection {
 
 impl Collection {
     pub fn load(path: impl AsRef<Path>) -> Result<Self> {
-        let collection: Self = read_project(path.as_ref())?;
+        let path = path.as_ref();
+        // JSON type errors quote the unexpected value, which can be a credential here.
+        let collection: Self = serde_json::from_slice(&read_project(path)?).map_err(|error| {
+            anyhow!(
+                "invalid collection JSON in {} at line {} column {}. Use a list under \"requests\"",
+                path.display(),
+                error.line(),
+                error.column()
+            )
+        })?;
         collection.validate_names()?;
         Ok(collection)
     }
@@ -184,7 +206,9 @@ impl Collection {
             validate_template(&item.request).with_context(|| format!("request {:?}", item.name))?;
         }
         let path = path.as_ref();
-        let parent = path
+        // Replace the file a link points to, and keep the link.
+        let target = path.canonicalize().unwrap_or_else(|_| path.to_owned());
+        let parent = target
             .parent()
             .filter(|path| !path.as_os_str().is_empty())
             .unwrap_or(Path::new("."));
@@ -197,12 +221,24 @@ impl Collection {
             writeln!(writer)?;
             writer.flush()?;
         }
+        #[cfg(unix)]
+        if let Ok(existing) = std::fs::metadata(&target) {
+            staged
+                .as_file()
+                .set_permissions(existing.permissions())
+                .context("could not keep the permissions of the collection file")?;
+        }
         ensure!(
             staged.as_file().metadata()?.len() <= MAX_PROJECT_BYTES as u64,
             "collection exceeds the supported size"
         );
+        // Without this a power cut can leave an empty file in place of the old one.
         staged
-            .persist(path)
+            .as_file()
+            .sync_all()
+            .with_context(|| format!("could not save {}", path.display()))?;
+        staged
+            .persist(&target)
             .map_err(|error| error.error)
             .with_context(|| format!("could not save {}", path.display()))?;
         Ok(())
@@ -225,7 +261,7 @@ impl Collection {
     }
 }
 
-fn read_project<T: DeserializeOwned>(path: &Path) -> Result<T> {
+fn read_project(path: &Path) -> Result<Vec<u8>> {
     let file = File::open(path).with_context(|| format!("could not open {}", path.display()))?;
     let mut bytes = Vec::new();
     file.take(MAX_PROJECT_BYTES as u64 + 1)
@@ -236,12 +272,25 @@ fn read_project<T: DeserializeOwned>(path: &Path) -> Result<T> {
         "{} exceeds the supported file size",
         path.display()
     );
-    serde_json::from_slice(&bytes).with_context(|| format!("invalid JSON in {}", path.display()))
+    // Some Windows editors start UTF-8 files with a byte order mark.
+    if bytes.starts_with(b"\xEF\xBB\xBF") {
+        bytes.drain(..3);
+    }
+    Ok(bytes)
 }
 
 fn validate_template(request: &Request) -> Result<()> {
     for pair in request.headers.iter().chain(&request.query) {
-        if credential_field(&pair.name) && !reference_value(&pair.value) {
+        let cookie = ["cookie", "set-cookie"].iter().any(|name| {
+            pair.name
+                .trim()
+                .replace('_', "-")
+                .eq_ignore_ascii_case(name)
+        });
+        if credential_field(&pair.name)
+            && !reference_value(&pair.value)
+            && !(cookie && cookie_references(&pair.value))
+        {
             bail!(
                 "replace the literal credential in {:?} with a variable placeholder before saving",
                 pair.name
@@ -276,20 +325,61 @@ fn validate_template(request: &Request) -> Result<()> {
     Ok(())
 }
 
+/// A placeholder, alone or after an authentication scheme, so no secret is in the text.
+/// Neither is one in a switch such as `include_secret=true`.
 fn reference_value(value: &str) -> bool {
     let value = value.trim();
-    let value = value
-        .strip_prefix("Bearer ")
-        .or_else(|| value.strip_prefix("Basic "))
-        .unwrap_or(value);
-    value
+    if matches!(value, "true" | "false") {
+        return true;
+    }
+    let secret = match value.split_once(' ') {
+        Some((scheme, rest))
+            if ["bearer", "basic", "token", "apikey"]
+                .iter()
+                .any(|known| scheme.eq_ignore_ascii_case(known)) =>
+        {
+            rest
+        }
+        _ => value,
+    };
+    placeholder(secret)
+}
+
+/// Cookies such as `session={{SID}}; csrf={{CSRF}}`, with a placeholder for every value.
+fn cookie_references(value: &str) -> bool {
+    let mut pairs = value
+        .split(';')
+        .map(str::trim)
+        .filter(|pair| !pair.is_empty())
+        .peekable();
+    pairs.peek().is_some()
+        && pairs.all(|pair| {
+            pair.split_once('=')
+                .is_some_and(|(name, value)| valid_name(name.trim()) && placeholder(value))
+        })
+}
+
+fn placeholder(text: &str) -> bool {
+    text.trim()
         .strip_prefix("{{")
-        .and_then(|value| value.strip_suffix("}}"))
+        .and_then(|text| text.strip_suffix("}}"))
         .is_some_and(|name| valid_name(name.trim()))
 }
 
-fn credential_field(name: &str) -> bool {
+/// Whether a header or query parameter of this name normally holds a credential.
+pub fn credential_field(name: &str) -> bool {
     let name = name.trim().to_ascii_lowercase().replace('_', "-");
+    let ends_with_words = |words: &str| {
+        name.strip_suffix(words)
+            .is_some_and(|prefix| prefix.is_empty() || prefix.ends_with('-'))
+    };
+    // These name a place in a list of results.
+    if ["page-token", "next-token", "continuation-token"]
+        .into_iter()
+        .any(ends_with_words)
+    {
+        return false;
+    }
     matches!(
         name.as_str(),
         "authorization"
@@ -301,17 +391,20 @@ fn credential_field(name: &str) -> bool {
             | "password"
             | "secret"
     ) || [
-        "api-key",
-        "access-token",
-        "auth-token",
-        "refresh-token",
-        "client-secret",
+        "apikey",
+        "accesstoken",
+        "authtoken",
+        "idtoken",
+        "refreshtoken",
+        "clientsecret",
+        "passwd",
+        "-token",
+        "-password",
+        "-secret",
     ]
     .iter()
-    .any(|suffix| {
-        name == *suffix
-            || name
-                .strip_suffix(suffix)
-                .is_some_and(|prefix| prefix.ends_with('-'))
-    })
+    .any(|suffix| name.ends_with(suffix))
+        || ["api-key", "auth-key", "access-key", "secret-key"]
+            .into_iter()
+            .any(ends_with_words)
 }

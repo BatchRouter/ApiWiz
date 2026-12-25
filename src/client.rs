@@ -10,6 +10,8 @@ use reqwest::{Method, Url, redirect};
 use crate::{Auth, BodyFormat, Environment, Header, Request};
 
 pub const MAX_REQUEST_BYTES: usize = 32 * 1024 * 1024;
+/// Indentation can expand nested JSON to many times its captured size.
+const MAX_PRETTY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FIELD_BYTES: usize = 64 * 1024;
 const MAX_TIMEOUT: Duration = Duration::from_secs(300);
 
@@ -46,13 +48,54 @@ impl Response {
 
     pub fn pretty_body(&self) -> String {
         if !self.truncated
-            && let Ok(json) = serde_json::from_slice::<serde_json::Value>(&self.body)
-            && let Ok(pretty) = serde_json::to_string_pretty(&json)
+            && let Ok(json) = std::str::from_utf8(&self.body)
+            && let Ok(Some(pretty)) = indent_json(json, MAX_PRETTY_BYTES)
         {
             return pretty;
         }
         self.body_text().into_owned()
     }
+}
+
+/// Indent JSON text without reading its values, so that numbers, escapes and the order of
+/// keys stay as written. Returns `None` if the result would be longer than `max_bytes`.
+pub fn indent_json(json: &str, max_bytes: usize) -> serde_json::Result<Option<String>> {
+    fn new_line(text: &mut String, depth: usize) {
+        text.push('\n');
+        text.extend(std::iter::repeat_n("  ", depth));
+    }
+    serde_json::from_str::<serde::de::IgnoredAny>(json)?;
+    let mut text = String::new();
+    let (mut depth, mut quoted, mut escaped, mut opened) = (0_usize, false, false, false);
+    for ch in json.chars() {
+        if quoted {
+            text.push(ch);
+            quoted = escaped || ch != '"';
+            escaped = !escaped && ch == '\\';
+        } else if !ch.is_ascii_whitespace() {
+            let closing = matches!(ch, '}' | ']');
+            if closing {
+                depth -= 1;
+            }
+            // A new line goes inside a filled object or array, not an empty one.
+            if opened != closing {
+                new_line(&mut text, depth);
+            }
+            opened = matches!(ch, '{' | '[');
+            depth += usize::from(opened);
+            quoted = ch == '"';
+            text.push(ch);
+            match ch {
+                ',' => new_line(&mut text, depth),
+                ':' => text.push(' '),
+                _ => (),
+            }
+        }
+        if text.len() > max_bytes {
+            return Ok(None);
+        }
+    }
+    Ok(Some(text))
 }
 
 pub fn execute(
@@ -181,4 +224,32 @@ pub fn execute(
         elapsed_ms: started.elapsed().as_millis() as u64,
         truncated,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn formatted_json_stops_at_the_size_limit() {
+        let json = serde_json::json!([[[[1, 2, 3], {}, []]]]);
+        let pretty = serde_json::to_string_pretty(&json).unwrap();
+        let compact = json.to_string();
+        assert_eq!(
+            indent_json(&compact, pretty.len()).unwrap(),
+            Some(pretty.clone())
+        );
+        assert_eq!(indent_json(&compact, pretty.len() - 1).unwrap(), None);
+    }
+
+    #[test]
+    fn formatted_json_keeps_numbers_keys_and_escapes_as_written() {
+        let json =
+            r#" {"z":123456789012345678901234567890,"a":0.10000000000000000001,"z":"\"{,\\"} "#;
+        assert_eq!(
+            indent_json(json, 1024).unwrap().unwrap(),
+            "{\n  \"z\": 123456789012345678901234567890,\n  \"a\": 0.10000000000000000001,\n  \"z\": \"\\\"{,\\\\\"\n}"
+        );
+        assert!(indent_json("{\"a\":1} x", 1024).is_err());
+    }
 }
