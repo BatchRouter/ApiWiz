@@ -24,7 +24,7 @@ const ERROR_TONE: egui::Color32 = egui::Color32::from_rgb(255, 158, 158);
 const OK_TONE: egui::Color32 = egui::Color32::from_rgb(127, 229, 174);
 const AMBER: egui::Color32 = egui::Color32::from_rgb(255, 202, 124);
 
-pub fn run() -> eframe::Result<()> {
+pub fn run() -> Result<(), String> {
     let pixels: &[u8; 64 * 64 * 4] = include_bytes!("../assets/apiwiz.rgba");
     let options = eframe::NativeOptions {
         viewport: wiz_ui::frameless(egui::ViewportBuilder::default())
@@ -38,7 +38,7 @@ pub fn run() -> eframe::Result<()> {
             .with_min_inner_size([540.0, 480.0]),
         ..Default::default()
     };
-    eframe::run_native(
+    wiz_ui::start::run(
         "ApiWiz",
         options,
         Box::new(|creation| {
