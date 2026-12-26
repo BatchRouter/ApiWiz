@@ -1,5 +1,6 @@
 use crate::{Response, indent_json};
 use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, TextEdit, Ui};
+use wiz_base::size::size;
 use wiz_ui::{Button, Icon, Role};
 
 use super::{AMBER, App, ERROR_TONE, OK_TONE, section_title};
@@ -50,7 +51,7 @@ impl App {
                 ui.add_space(4.0);
                 status_badge(ui, capture.response.status);
                 ui.label(RichText::new(format!("{} ms", capture.response.elapsed_ms)).monospace());
-                ui.label(RichText::new(size_label(capture.response.body.len())).monospace())
+                ui.label(RichText::new(size(capture.response.body.len() as u64)).monospace())
                     .on_hover_text(format!("{} captured bytes", capture.response.body.len()));
                 if capture.response.truncated {
                     ui.colored_label(AMBER, "Capture limit reached");
@@ -179,14 +180,6 @@ fn status_tone(status: u16) -> egui::Color32 {
         300..=399 => AMBER,
         400..=599 => ERROR_TONE,
         _ => egui::Color32::from_rgb(157, 202, 255),
-    }
-}
-
-fn size_label(bytes: usize) -> String {
-    match bytes {
-        0..=1023 => format!("{bytes} B"),
-        1024..=1_048_575 => format!("{:.1} KiB", bytes as f32 / 1024.0),
-        _ => format!("{:.1} MiB", bytes as f32 / 1_048_576.0),
     }
 }
 
