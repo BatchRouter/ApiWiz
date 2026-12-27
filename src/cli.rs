@@ -12,6 +12,7 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use clap::{Args, CommandFactory, FromArgMatches, Parser, Subcommand};
+use wiz_base::terminal;
 
 #[derive(Parser)]
 #[command(
@@ -117,9 +118,7 @@ pub fn run_cli() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             // Errors can quote text from a collection file. Keep them on one line.
-            let message = escape_controls(&format!("{error:#}"))
-                .replace('\n', "\\n")
-                .replace('\t', "\\t");
+            let message = terminal::escape(&format!("{error:#}"), &[]).into_owned();
             let _ = writeln!(io::stderr().lock(), "{command_name}: {message}");
             ExitCode::FAILURE
         }
@@ -324,7 +323,7 @@ fn print_response(
         if !response.body.is_empty() {
             let display = response.pretty_body();
             if terminal {
-                writeln!(out, "{}", escape_controls(&display))?;
+                writeln!(out, "{}", terminal::escape(&display, &['\n', '\t']))?;
             } else {
                 writeln!(out, "{display}")?;
             }
@@ -332,18 +331,6 @@ fn print_response(
     }
     out.flush()?;
     Ok(())
-}
-
-fn escape_controls(text: &str) -> String {
-    let mut escaped = String::with_capacity(text.len());
-    for ch in text.chars() {
-        if ch.is_control() && !matches!(ch, '\n' | '\t') {
-            escaped.extend(ch.escape_default());
-        } else {
-            escaped.push(ch);
-        }
-    }
-    escaped
 }
 
 fn broken_pipe(error: &anyhow::Error) -> bool {
