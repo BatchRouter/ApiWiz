@@ -3,5 +3,5 @@ Copyright (c) ApiWiz contributors
 
 ApiWiz is a BatchRouter project. https://batchrouter.com
 
-It uses the shared Wiz UI library from CoreWiz.
-https://github.com/BatchRouter/CoreWiz
+It uses the shared Wiz UI library from DesignWiz.
+https://github.com/BatchRouter/DesignWiz

@@ -24,7 +24,7 @@ const ERROR_TONE: egui::Color32 = egui::Color32::from_rgb(255, 158, 158);
 const OK_TONE: egui::Color32 = egui::Color32::from_rgb(127, 229, 174);
 const AMBER: egui::Color32 = egui::Color32::from_rgb(255, 202, 124);
 
-pub fn run() -> eframe::Result<()> {
+pub fn run() -> Result<(), String> {
     let pixels: &[u8; 64 * 64 * 4] = include_bytes!("../assets/apiwiz.rgba");
     let options = eframe::NativeOptions {
         viewport: wiz_ui::frameless(egui::ViewportBuilder::default())
@@ -38,7 +38,7 @@ pub fn run() -> eframe::Result<()> {
             .with_min_inner_size([540.0, 480.0]),
         ..Default::default()
     };
-    eframe::run_native(
+    wiz_ui::start::run(
         "ApiWiz",
         options,
         Box::new(|creation| {
@@ -52,7 +52,8 @@ struct App {
     draft: Request,
     request_tab: RequestTab,
     environment: Vec<Field>,
-    process_import: Option<String>,
+    /// The name of the process variable to load, and why it could not be.
+    process_import: Option<(String, Option<String>)>,
     collection: Collection,
     selected: Option<usize>,
     collection_name: Option<String>,
@@ -160,7 +161,11 @@ impl App {
     }
 
     fn shortcuts(&mut self, context: &egui::Context) {
-        if self.settings_nav.is_some() || self.save_name.is_some() || self.compact_collections {
+        if self.settings_nav.is_some()
+            || self.save_name.is_some()
+            || self.process_import.is_some()
+            || self.compact_collections
+        {
             return;
         }
         let (settings, send, save) = context.input_mut(|input| {
@@ -246,6 +251,7 @@ impl App {
             });
         self.show_compact_collections(&context);
         self.show_save_request(&context);
+        self.show_process_import(&context);
         self.show_settings(&context);
     }
 }

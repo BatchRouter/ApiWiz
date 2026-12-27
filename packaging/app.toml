@@ -6,7 +6,7 @@ id = "io.github.batchrouter.apiwiz"
 ewz-id = "com.batchrouter.apiwiz"
 publisher = "BatchRouter <hello@batchrouter.com>"
 publisher-url = "https://batchrouter.com"
-git-libraries = ["BatchRouter/CoreWiz"]
+git-libraries = ["BatchRouter/CoreWiz", "BatchRouter/DesignWiz"]
 commands = ["awz"]
 window = "apiwiz-desktop"
 # StartWiz, Scoop and the install scripts know the archives by these names.
@@ -28,6 +28,10 @@ app-in-archive = true
 [windows]
 # Never change it: an update finds the installed copy by this id.
 id = "66E668B0-EED9-42B5-AAC8-AE7B22E435CC"
+
+[install]
+website = true
+menu-entry = true
 
 [test]
 linux = ["cargo test --locked --no-default-features"]

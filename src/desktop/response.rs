@@ -1,6 +1,7 @@
 use crate::{Response, indent_json};
 use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, TextEdit, Ui};
-use wiz_ui::{Button, Icon, Role};
+use wiz_base::size::size;
+use wiz_ui::{Button, Icon, Notice, Role, card};
 
 use super::{AMBER, App, ERROR_TONE, OK_TONE, section_title};
 
@@ -50,7 +51,7 @@ impl App {
                 ui.add_space(4.0);
                 status_badge(ui, capture.response.status);
                 ui.label(RichText::new(format!("{} ms", capture.response.elapsed_ms)).monospace());
-                ui.label(RichText::new(size_label(capture.response.body.len())).monospace())
+                ui.label(RichText::new(size(capture.response.body.len() as u64)).monospace())
                     .on_hover_text(format!("{} captured bytes", capture.response.body.len()));
                 if capture.response.truncated {
                     ui.colored_label(AMBER, "Capture limit reached");
@@ -70,14 +71,18 @@ impl App {
             return;
         }
         let Some(latest) = &self.latest else {
-            empty_panel(ui, "Send a request to see the response here.");
+            empty(ui, "Send a request to see the response here.");
             return;
         };
         let capture = match latest {
             Ok(capture) => capture,
             Err(error) => {
-                ui.colored_label(ERROR_TONE, RichText::new("Request failed").strong());
-                ui.label(error);
+                // The panel can be lower than a long message.
+                ScrollArea::vertical()
+                    .id_salt("request_error")
+                    .show(ui, |ui| {
+                        Notice::error(&format!("Request failed\n{error}")).show(ui);
+                    });
                 return;
             }
         };
@@ -144,12 +149,10 @@ impl App {
         });
         ui.separator();
         match self.response_tab {
-            ResponseTab::Body if capture.raw.is_empty() => {
-                empty_panel(ui, "The response body is empty.")
-            }
+            ResponseTab::Body if capture.raw.is_empty() => empty(ui, "The response body is empty."),
             ResponseTab::Body => show_body(ui, capture.body(self.response_pretty)),
             ResponseTab::Headers if capture.response.headers.is_empty() => {
-                empty_panel(ui, "The response did not include headers.");
+                empty(ui, "The response did not include headers.");
             }
             ResponseTab::Headers => show_headers(ui, &capture.response.headers),
         }
@@ -182,35 +185,12 @@ fn status_tone(status: u16) -> egui::Color32 {
     }
 }
 
-fn size_label(bytes: usize) -> String {
-    match bytes {
-        0..=1023 => format!("{bytes} B"),
-        1024..=1_048_575 => format!("{:.1} KiB", bytes as f32 / 1024.0),
-        _ => format!("{:.1} MiB", bytes as f32 / 1_048_576.0),
-    }
-}
-
-fn empty_panel(ui: &mut Ui, label: &str) {
-    let palette = wiz_ui::palette(ui.ctx());
-    Frame::new()
-        .fill(palette.panel)
-        .stroke(egui::Stroke::new(1.0_f32, palette.line))
-        .corner_radius(8)
-        .inner_margin(Margin::same(18))
-        .show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.horizontal(|ui| {
-                let (_, icon_rect) = ui.allocate_space(egui::Vec2::splat(18.0));
-                wiz_ui::icons::paint(
-                    ui.painter(),
-                    icon_rect,
-                    Icon::Code,
-                    palette.muted,
-                    palette.accent,
-                );
-                ui.weak(label);
-            });
-        });
+/// A card and not an `Empty` page: the panel can be only a few lines high.
+fn empty(ui: &mut Ui, words: &str) {
+    card(ui, None, |ui| {
+        ui.set_width(ui.available_width());
+        ui.weak(words);
+    });
 }
 
 fn show_body(ui: &mut Ui, body: &str) {

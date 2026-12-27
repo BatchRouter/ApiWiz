@@ -304,15 +304,8 @@ fn print_response(
         }
         let mut encoded = serde_json::to_string(&envelope)?;
         // JSON leaves these controls literal. The escaped form decodes to the same text.
-        if terminal && encoded.contains(char::is_control) {
-            encoded = encoded.chars().fold(String::new(), |mut text, ch| {
-                if ch.is_control() {
-                    text.push_str(&format!("\\u{:04x}", ch as u32));
-                } else {
-                    text.push(ch);
-                }
-                text
-            });
+        if terminal {
+            encoded = wiz_base::json_text::escape_controls(encoded);
         }
         writeln!(out, "{encoded}")?;
     } else {

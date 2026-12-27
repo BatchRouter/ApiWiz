@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::env::VarError;
 use std::fs::File;
-use std::io::{BufWriter, Read, Write};
+use std::io::{self, BufWriter, Read, Write};
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
@@ -208,40 +208,17 @@ impl Collection {
         let path = path.as_ref();
         // Replace the file a link points to, and keep the link.
         let target = path.canonicalize().unwrap_or_else(|_| path.to_owned());
-        let parent = target
-            .parent()
-            .filter(|path| !path.as_os_str().is_empty())
-            .unwrap_or(Path::new("."));
-        let mut staged = tempfile::NamedTempFile::new_in(parent)
-            .context("could not stage the collection file")?;
-        {
-            let mut writer = BufWriter::new(staged.as_file_mut());
-            serde_json::to_writer_pretty(&mut writer, self)
-                .context("could not serialize the collection")?;
+        wiz_base::save::replace_with(&target, |file| {
+            let mut writer = BufWriter::new(&mut *file);
+            serde_json::to_writer_pretty(&mut writer, self)?;
             writeln!(writer)?;
             writer.flush()?;
-        }
-        #[cfg(unix)]
-        if let Ok(existing) = std::fs::metadata(&target) {
-            staged
-                .as_file()
-                .set_permissions(existing.permissions())
-                .context("could not keep the permissions of the collection file")?;
-        }
-        ensure!(
-            staged.as_file().metadata()?.len() <= MAX_PROJECT_BYTES as u64,
-            "collection exceeds the supported size"
-        );
-        // Without this a power cut can leave an empty file in place of the old one.
-        staged
-            .as_file()
-            .sync_all()
-            .with_context(|| format!("could not save {}", path.display()))?;
-        staged
-            .persist(&target)
-            .map_err(|error| error.error)
-            .with_context(|| format!("could not save {}", path.display()))?;
-        Ok(())
+            if writer.get_ref().metadata()?.len() > MAX_PROJECT_BYTES as u64 {
+                return Err(io::Error::other("collection exceeds the supported size"));
+            }
+            Ok(())
+        })
+        .with_context(|| format!("could not save {}", path.display()))
     }
 
     fn validate_names(&self) -> Result<()> {
