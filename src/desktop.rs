@@ -52,7 +52,8 @@ struct App {
     draft: Request,
     request_tab: RequestTab,
     environment: Vec<Field>,
-    process_import: Option<String>,
+    /// The name of the process variable to load, and why it could not be.
+    process_import: Option<(String, Option<String>)>,
     collection: Collection,
     selected: Option<usize>,
     collection_name: Option<String>,
@@ -160,7 +161,11 @@ impl App {
     }
 
     fn shortcuts(&mut self, context: &egui::Context) {
-        if self.settings_nav.is_some() || self.save_name.is_some() || self.compact_collections {
+        if self.settings_nav.is_some()
+            || self.save_name.is_some()
+            || self.process_import.is_some()
+            || self.compact_collections
+        {
             return;
         }
         let (settings, send, save) = context.input_mut(|input| {
@@ -246,6 +251,7 @@ impl App {
             });
         self.show_compact_collections(&context);
         self.show_save_request(&context);
+        self.show_process_import(&context);
         self.show_settings(&context);
     }
 }
