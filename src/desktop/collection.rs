@@ -69,7 +69,9 @@ impl App {
                                 palette.muted
                             }),
                         )
-                        .truncate();
+                        .truncate()
+                        // The empty text at the right keeps the name at the left.
+                        .right_text("");
                         let response = ui
                             .horizontal(|ui| {
                                 ui.add_sized(
