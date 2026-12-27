@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#13171f">
+  <meta name="color-scheme" content="dark">
   <link rel="icon" href="assets/apiwiz.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/product.css">
   <!-- wiz:assets -->
   <!-- /wiz:assets -->
   <!-- wiz:seo -->
   <title>ApiWiz | Desktop and CLI HTTP Client</title>
-  <meta name="description" content="Build HTTP requests, inspect responses, and run named collections with ApiWiz on Windows, macOS and Linux.">
+  <meta name="description" content="Build HTTP requests, inspect responses and run named collections in the ApiWiz app or terminal on Windows, macOS and Linux.">
   <link rel="canonical" href="https://batchrouter.github.io/ApiWiz/">
   <meta name="robots" content="max-image-preview:large">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="ApiWiz">
   <meta property="og:title" content="ApiWiz | Desktop and CLI HTTP Client">
-  <meta property="og:description" content="Build HTTP requests, inspect responses, and run named collections with ApiWiz on Windows, macOS and Linux.">
+  <meta property="og:description" content="Build HTTP requests, inspect responses and run named collections in the ApiWiz app or terminal on Windows, macOS and Linux.">
   <meta property="og:url" content="https://batchrouter.github.io/ApiWiz/">
   <meta property="og:image" content="https://batchrouter.github.io/ApiWiz/assets/social-card.png">
   <meta property="og:image:type" content="image/png">
@@ -24,7 +26,7 @@
   <meta property="og:image:alt" content="ApiWiz desktop and terminal client for HTTP requests and collections.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="ApiWiz | Desktop and CLI HTTP Client">
-  <meta name="twitter:description" content="Build HTTP requests, inspect responses, and run named collections with ApiWiz on Windows, macOS and Linux.">
+  <meta name="twitter:description" content="Build HTTP requests, inspect responses and run named collections in the ApiWiz app or terminal on Windows, macOS and Linux.">
   <meta name="twitter:image" content="https://batchrouter.github.io/ApiWiz/assets/social-card.png">
   <meta name="twitter:image:alt" content="ApiWiz desktop and terminal client for HTTP requests and collections.">
   <script type="application/ld+json">
@@ -32,7 +34,8 @@
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "url": "https://batchrouter.github.io/ApiWiz/",
-    "description": "Build HTTP requests, inspect responses, and run named collections with ApiWiz on Windows, macOS and Linux.",
+    "description": "Build HTTP requests, inspect responses and run named collections in the ApiWiz app or terminal on Windows, macOS and Linux.",
+    "softwareVersion": "0.3.0",
     "publisher": {
       "@type": "Organization",
       "name": "BatchRouter",
@@ -61,13 +64,14 @@
   <section class="hero" aria-labelledby="page-title">
     <div class="frame hero-grid">
       <div class="hero-copy">
-        <h1 id="page-title">Send requests. See responses.</h1>
+        <h1 id="page-title">Send requests and see responses</h1>
         <p>Build HTTP requests, inspect responses, and run named collections. Use the desktop app or the command line on Windows, macOS and Linux.</p>
         <div class="ewz-panel">
-          <a class="button button-primary ewz-download" href="https://github.com/BatchRouter/StartWiz/releases/latest/download/StartWiz-Setup.ewz">Download universal installer <span class="ewz-extension">.ewz</span></a>
+          <a class="button button-primary ewz-download" href="https://github.com/BatchRouter/ApiWiz/releases/latest/download/ApiWiz-Setup.ewz">Download universal installer <span class="ewz-extension">.ewz</span></a>
           <p class="ewz-platforms">Windows, macOS and Linux, on x64 and ARM64</p>
-          <p>Open the file with <a href="https://batchrouter.github.io/ExeWiz/">ExeWiz</a>. In StartWiz, tick ApiWiz and choose Install. You can also use a native download below.</p>
-          <p><a href="https://github.com/BatchRouter/StartWiz/releases/latest/download/SHA256SUMS">Installer SHA-256 checksums</a></p>
+          <p>Open the file with <a href="https://batchrouter.github.io/ExeWiz/">ExeWiz</a>.</p>
+          <p><a href="https://github.com/BatchRouter/ApiWiz/releases/latest/download/SHA256SUMS">Installer SHA-256 checksums</a></p>
+          <p>Version 0.3.0</p>
         </div>
         <div class="actions">
           <a class="ewz-alternative" href="#install">Native installers</a>
@@ -133,27 +137,25 @@
     <section class="section" id="install" aria-labelledby="install-title">
       <h2 id="install-title">Install ApiWiz</h2>
       <p>ApiWiz v0.3.0 has installers and portable builds for Windows, macOS and Linux. The installers verify the release archive against the SHA-256 manifest.</p>
-      <div class="ewz-panel">
-        <a class="button button-primary ewz-download" href="https://github.com/BatchRouter/StartWiz/releases/latest/download/StartWiz-Setup.ewz">Download universal installer <span class="ewz-extension">.ewz</span></a>
-        <p class="ewz-platforms">Windows, macOS and Linux, on x64 and ARM64</p>
-        <p>Open the file with <a href="https://batchrouter.github.io/ExeWiz/">ExeWiz</a>. In StartWiz, tick ApiWiz and choose Install. You can also use a native download below.</p>
-        <p><a href="https://github.com/BatchRouter/StartWiz/releases/latest/download/SHA256SUMS">Installer SHA-256 checksums</a></p>
-      </div>
       <div class="install-grid">
         <article class="install-card">
           <h3>Windows</h3>
           <p>Run in 64-bit PowerShell.</p>
-          <pre tabindex="0"><code>Invoke-WebRequest "https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/install.ps1" -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File ./install.ps1 v0.3.0</code></pre>
+          <pre data-wiz-copy tabindex="0"><code>&amp; ([scriptblock]::Create((irm https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/install.ps1))) v0.3.0</code></pre>
         </article>
         <article class="install-card">
           <h3>macOS and Linux</h3>
-          <p>Run in a POSIX shell with curl. macOS supports Intel and Apple Silicon. Linux packages target x64 and ARM64 with glibc.</p>
-          <pre tabindex="0"><code>curl -fLO https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/install.sh
-sh ./install.sh v0.3.0</code></pre>
+          <p>Run in a POSIX shell with curl. macOS supports Intel and Apple silicon. Linux packages target x64 and ARM64 with glibc.</p>
+          <pre data-wiz-copy tabindex="0"><code>curl -fsSL https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/install.sh | sh -s -- v0.3.0</code></pre>
         </article>
       </div>
-      <p>Add <code>%LOCALAPPDATA%\ApiWiz</code> on Windows or <code>${XDG_BIN_HOME:-$HOME/.local/bin}</code> on macOS and Linux to your <code>PATH</code> to use <code>awz</code> by name. Run <code>awz --version</code> after installing. The macOS installer places the app in <code>~/Applications</code>.</p>
+      <p>Add <code>%LOCALAPPDATA%\ApiWiz</code> on Windows or <code>${XDG_BIN_HOME:-$HOME/.local/bin}</code> on macOS and Linux to your <code>PATH</code> to use <code>awz</code> by name. The macOS installer places the app in <code>~/Applications</code>.</p>
+      <p>Check it with <code>awz --version</code>.</p>
+      <p>The files are not signed by Microsoft or Apple, so Windows and macOS may warn when you open them.</p>
+      <div class="install-card">
+        <p>With <a href="https://scoop.sh/">Scoop</a> on Windows:</p>
+        <pre data-wiz-copy tabindex="0"><code>scoop install https://raw.githubusercontent.com/BatchRouter/StartWiz/main/bucket/apiwiz.json</code></pre>
+      </div>
       <h3 class="notes">Installers</h3>
       <ul class="downloads" role="list">
         <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/ApiWiz-Setup.ewz">ApiWiz-Setup.ewz for every system, with ExeWiz</a></li>
@@ -171,7 +173,7 @@ sh ./install.sh v0.3.0</code></pre>
         <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-x86_64-pc-windows-msvc.zip">Windows x64 ZIP</a></li>
         <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-aarch64-pc-windows-msvc.zip">Windows ARM64 ZIP</a></li>
         <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-x86_64-apple-darwin.tar.gz">macOS Intel tar.gz</a></li>
-        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-aarch64-apple-darwin.tar.gz">macOS Apple Silicon tar.gz</a></li>
+        <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-aarch64-apple-darwin.tar.gz">macOS Apple silicon tar.gz</a></li>
         <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-x86_64-unknown-linux-gnu.tar.gz">Linux x64 tar.gz</a></li>
         <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-aarch64-unknown-linux-gnu.tar.gz">Linux ARM64 tar.gz</a></li>
         <li><a href="https://github.com/BatchRouter/ApiWiz/releases/download/v0.3.0/apiwiz-0.3.0-x86_64-unknown-linux-gnu.AppImage">Linux x64 AppImage</a></li>
@@ -185,6 +187,11 @@ sh ./install.sh v0.3.0</code></pre>
       <p>The local server returns a fixed JSON body, so you can verify the response without an account or a public endpoint.</p>
       <p>Try a path that does not exist on your local server to observe an HTTP 404 response in the same report. ApiWiz reports the response status after transport succeeds.</p>
       <p class="notes"><a href="https://batchrouter.github.io/DocWiz/apiwiz/">ApiWiz documentation</a> <a href="https://github.com/BatchRouter/ApiWiz#research-and-benchmarks">Source verification</a></p>
+    </section>
+    <section class="section" aria-labelledby="related-title">
+      <h2 id="related-title">Goes well with</h2>
+      <p><a href="https://batchrouter.github.io/BenchWiz/">BenchWiz</a>: Measure how long commands take and how fast a disk is.</p>
+      <p><a href="https://batchrouter.github.io/McpWiz/">McpWiz</a>: Let an AI assistant use the Wiz tools, with your permission.</p>
     </section>
   </div>
 </main>
