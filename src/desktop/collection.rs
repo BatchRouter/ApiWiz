@@ -1,11 +1,11 @@
 use std::path::Path;
 
 use crate::{Collection, NamedRequest, Request};
-use eframe::egui::{self, Frame, Key, Margin, RichText, ScrollArea, Ui, vec2};
-use wiz_ui::{Button, Icon};
+use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, Ui, vec2};
+use wiz_ui::{Button, Dialog, Icon, Notice};
 
 use super::request::{RequestTab, method_tone, prepare_request};
-use super::{App, ERROR_TONE, modal_size, section_title};
+use super::{App, modal_size, section_title};
 
 impl App {
     pub(super) fn collections_ui(&mut self, ui: &mut Ui) {
@@ -37,11 +37,11 @@ impl App {
         });
         ui.separator();
         if let Some((notice, failed)) = &self.collection_notice {
-            if *failed {
-                ui.colored_label(ERROR_TONE, notice);
-            } else {
-                ui.weak(notice);
-            }
+            let notice = match failed {
+                true => Notice::error(notice),
+                false => Notice::success(notice),
+            };
+            notice.show(ui);
         } else if let Some(name) = &self.collection_name {
             ui.add(egui::Label::new(RichText::new(name).small()).truncate());
         }
@@ -217,41 +217,23 @@ impl App {
         let Some(mut name) = self.save_name.take() else {
             return;
         };
-        let response = egui::Modal::new(egui::Id::new("save_request"))
-            .frame(Frame::popup(&context.global_style()).inner_margin(Margin::same(18)))
-            .show(context, |ui| {
-                ui.set_width(modal_size(context, vec2(380.0, 300.0)).x);
-                section_title(ui, "Save request");
-                ui.weak("Saved requests stay in this session until you export the collection.");
-                let edit = wiz_ui::text_edit(ui, &mut name)
-                    .id(egui::Id::new("request_name"))
-                    .hint_text("Request name")
-                    .desired_width(f32::INFINITY)
-                    .show(ui)
-                    .response;
-                edit.widget_info(|| {
-                    egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, "Request name")
-                });
-                if ui.memory(|memory| memory.focused().is_none()) {
-                    edit.request_focus();
-                }
-                let entered = edit.lost_focus()
-                    && ui.input(|input| input.key_pressed(Key::Enter))
-                    && !name.trim().is_empty();
-                ui.horizontal(|ui| {
-                    let save = ui
-                        .add_enabled(
-                            !name.trim().is_empty(),
-                            Button::primary(Icon::Document, "Save"),
-                        )
-                        .clicked();
-                    let cancel = ui.button("Cancel").clicked();
-                    (save || entered, cancel)
-                })
-                .inner
+        let text = "Saved requests stay in this session until you export the collection.";
+        let dialog = Dialog::new("Save request", text)
+            .yes("Save")
+            .icon(Icon::Document)
+            .width(380.0)
+            .ready(!name.trim().is_empty());
+        let answer = dialog.show_with(context, |ui| {
+            let edit = wiz_ui::text_edit(ui, &mut name)
+                .id(egui::Id::new("request_name"))
+                .hint_text("Request name")
+                .desired_width(f32::INFINITY);
+            ui.add(edit).widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, "Request name")
             });
-        if response.inner.0 {
-            match prepare_request(&self.draft) {
+        });
+        match answer {
+            Some(true) => match prepare_request(&self.draft) {
                 Ok(request) => {
                     self.store_request(NamedRequest {
                         name: name.trim().to_owned(),
@@ -261,9 +243,9 @@ impl App {
                     self.editor_error = None;
                 }
                 Err(error) => self.editor_error = Some(error),
-            }
-        } else if !response.inner.1 && !response.should_close() {
-            self.save_name = Some(name);
+            },
+            Some(false) => {}
+            None => self.save_name = Some(name),
         }
     }
 

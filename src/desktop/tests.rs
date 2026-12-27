@@ -103,14 +103,18 @@ fn settings_shortcuts_and_search_work_at_compact_width() {
         vec![egui::Event::Text("maximum bytes".to_owned())],
     );
     assert!(visible(&output, "Response capture"));
-    draw(
-        &mut app,
-        &context,
-        550.0,
-        egui::Modifiers::NONE,
-        vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
-    );
-    assert!(app.settings_nav.is_none());
+    // Escape clears the search, then leaves it, and only then closes the settings.
+    for open in [true, true, false] {
+        draw(
+            &mut app,
+            &context,
+            550.0,
+            egui::Modifiers::NONE,
+            vec![key(egui::Key::Escape, egui::Modifiers::NONE)],
+        );
+        assert_eq!(app.settings_nav.is_some(), open);
+        draw(&mut app, &context, 550.0, egui::Modifiers::NONE, Vec::new());
+    }
 }
 
 #[test]

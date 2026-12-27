@@ -3,7 +3,7 @@ use crate::{
     indent_json,
 };
 use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, TextEdit, Ui};
-use wiz_ui::{Button, Icon, Role};
+use wiz_ui::{Button, Dialog, Icon, Notice, Role};
 
 use super::{AMBER, App, ERROR_TONE, OK_TONE};
 
@@ -115,7 +115,7 @@ impl App {
                 });
             });
         if let Some(error) = &self.editor_error {
-            ui.colored_label(ERROR_TONE, error);
+            Notice::error(error).show(ui);
         }
     }
 
@@ -293,50 +293,9 @@ impl App {
                 .add(Button::quiet(Icon::Lock, "Load process variable…"))
                 .clicked()
             {
-                self.process_import = Some(String::new());
+                self.process_import = Some(Default::default());
             }
         });
-        if let Some(name) = &mut self.process_import {
-            let (load, cancel) = ui
-                .horizontal_wrapped(|ui| {
-                    let input = wiz_ui::text_edit(ui, name)
-                        .hint_text("Process variable name")
-                        .desired_width(185.0)
-                        .show(ui)
-                        .response;
-                    let entered = input.lost_focus()
-                        && ui.input(|events| events.key_pressed(egui::Key::Enter));
-                    let load = ui
-                        .add_enabled(!name.trim().is_empty(), egui::Button::new("Load"))
-                        .clicked();
-                    let cancel = ui.button("Cancel").clicked();
-                    ((load || entered) && !name.trim().is_empty(), cancel)
-                })
-                .inner;
-            if load {
-                let name = name.trim().to_owned();
-                let mut environment = Environment::default();
-                if let Some(value) = self
-                    .environment
-                    .iter()
-                    .find(|row| row.name.trim() == name && !row.value.is_empty())
-                {
-                    environment
-                        .variables
-                        .insert(name.clone(), value.value.clone());
-                }
-                match environment.import_process_variable(&name) {
-                    Ok(()) => {
-                        self.merge_environment(environment);
-                        self.process_import = None;
-                        self.editor_error = None;
-                    }
-                    Err(error) => self.editor_error = Some(format!("{error:#}")),
-                }
-            } else if cancel {
-                self.process_import = None;
-            }
-        }
         ui.weak("Use {{VARIABLE}} in requests. Values stay in this session.");
         field_rows(
             ui,
@@ -347,6 +306,48 @@ impl App {
             "Add variable",
             "",
         );
+    }
+
+    pub(super) fn show_process_import(&mut self, context: &egui::Context) {
+        let Some((mut name, mut problem)) = self.process_import.take() else {
+            return;
+        };
+        let dialog = Dialog::new("Load process variable", "")
+            .yes("Load")
+            .ready(!name.trim().is_empty())
+            .error(problem.as_deref());
+        let answer = dialog.show_with(context, |ui| {
+            let edit = wiz_ui::text_edit(ui, &mut name)
+                .hint_text("Process variable name")
+                .desired_width(f32::INFINITY);
+            ui.add(edit);
+        });
+        match answer {
+            Some(true) => {
+                let wanted = name.trim();
+                let mut environment = Environment::default();
+                if let Some(value) = self
+                    .environment
+                    .iter()
+                    .find(|row| row.name.trim() == wanted && !row.value.is_empty())
+                {
+                    environment
+                        .variables
+                        .insert(wanted.to_owned(), value.value.clone());
+                }
+                match environment.import_process_variable(wanted) {
+                    Ok(()) => {
+                        self.merge_environment(environment);
+                        self.editor_error = None;
+                        return;
+                    }
+                    Err(error) => problem = Some(format!("{error:#}")),
+                }
+            }
+            Some(false) => return,
+            None => {}
+        }
+        self.process_import = Some((name, problem));
     }
 
     fn merge_environment(&mut self, environment: Environment) {

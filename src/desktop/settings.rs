@@ -1,10 +1,11 @@
 use std::time::Duration;
 
 use crate::ClientOptions;
-use eframe::egui::{self, Frame, Margin, Ui, vec2};
-use wiz_ui::settings::{SettingsPage, settings_card, settings_view};
+use eframe::egui::{self, Ui};
+use wiz_ui::Dropdown;
+use wiz_ui::settings::{SettingsPage, SettingsWindow, settings_card, settings_view};
 
-use super::{App, modal_size};
+use super::App;
 
 const PAGES: [SettingsPage<'static>; 2] = [
     SettingsPage {
@@ -52,31 +53,14 @@ impl App {
         let Some(mut navigation) = self.settings_nav.take() else {
             return;
         };
-        let size = modal_size(context, vec2(720.0, 480.0));
-        let response = egui::Modal::new(egui::Id::new("apiwiz_settings"))
-            .frame(Frame::popup(&context.global_style()).inner_margin(Margin::same(18)))
-            .show(context, |ui| {
-                ui.set_width(size.x);
-                ui.set_height(size.y);
-                let close = ui
-                    .horizontal(|ui| {
-                        ui.label(wiz_ui::fonts::heading(ui.ctx(), "Settings").size(22.0));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            ui.add(wiz_ui::Button::quiet(wiz_ui::Icon::Close, "Close"))
-                                .clicked()
-                        })
-                        .inner
-                    })
-                    .inner;
-                ui.add_space(7.0);
-                settings_view(ui, &mut navigation, &PAGES, |ui, page| match page {
-                    "requests" => self.request_settings(ui),
-                    "response" => self.response_settings(ui),
-                    _ => {}
-                });
-                close
+        let close = SettingsWindow::new().show(context, |ui| {
+            settings_view(ui, &mut navigation, &PAGES, |ui, page| match page {
+                "requests" => self.request_settings(ui),
+                "response" => self.response_settings(ui),
+                _ => {}
             });
-        if !response.inner && !response.should_close() {
+        });
+        if !close {
             self.settings_nav = Some(navigation);
         }
     }
@@ -88,21 +72,11 @@ impl App {
             Some("Stop waiting for a request after this time. Changes apply to the next request."),
             |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    let label = ui.label("Timeout");
-                    egui::ComboBox::from_id_salt("request_timeout")
-                        .selected_text(format!("{} seconds", self.settings.timeout_seconds))
-                        .width(112.0)
-                        .show_ui(ui, |ui| {
-                            for seconds in [5, 15, 30, 60, 120] {
-                                ui.selectable_value(
-                                    &mut self.settings.timeout_seconds,
-                                    seconds,
-                                    format!("{seconds} seconds"),
-                                );
-                            }
-                        })
-                        .response
-                        .labelled_by(label.id);
+                    ui.label("Timeout");
+                    let choices = [5, 15, 30, 60, 120].map(|s| (s, format!("{s} seconds")));
+                    let choices = choices.each_ref().map(|(s, words)| (*s, words.as_str()));
+                    let now = &mut self.settings.timeout_seconds;
+                    ui.add(Dropdown::new("Timeout", now, &choices).width(128.0));
                 });
             },
         );
@@ -117,21 +91,13 @@ impl App {
             ),
             |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    let label = ui.label("Maximum body");
-                    egui::ComboBox::from_id_salt("max_body")
-                        .selected_text(size_label(self.settings.max_body_kib))
-                        .width(94.0)
-                        .show_ui(ui, |ui| {
-                            for kib in [256, 1024, 4096, 8192] {
-                                ui.selectable_value(
-                                    &mut self.settings.max_body_kib,
-                                    kib,
-                                    size_label(kib),
-                                );
-                            }
-                        })
-                        .response
-                        .labelled_by(label.id);
+                    ui.label("Maximum body");
+                    let choices = [256, 1024, 4096, 8192].map(|kib| (kib, size_label(kib)));
+                    let choices = choices
+                        .each_ref()
+                        .map(|(kib, words)| (*kib, words.as_str()));
+                    let now = &mut self.settings.max_body_kib;
+                    ui.add(Dropdown::new("Maximum body", now, &choices).width(112.0));
                 });
             },
         );
