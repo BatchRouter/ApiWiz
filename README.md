@@ -80,6 +80,8 @@ Run `awz desktop` to build the same request and inspect the response in the app.
 
 ## Features
 
+In builds with DesignWiz 0.9 or later, settings groups have borders by default. To hide them in ApiWiz and other compatible Wiz apps, turn off **Show settings borders** in [ShellWiz](https://batchrouter.github.io/ShellWiz/) under **Themes**.
+
 The desktop app follows the palette selected in [ShellWiz](https://github.com/BatchRouter/ShellWiz) under **Personalization → Themes**. Changes apply while the app is open. Without a shared preference, or with **Use each app’s original colors** enabled, ApiWiz uses its own palette.
 
 - Set the method, URL, query parameters, headers, and body. Use plain text, JSON, or a request body stored in a file.
