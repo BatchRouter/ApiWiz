@@ -13,6 +13,8 @@ pub const MAX_REQUEST_BYTES: usize = 32 * 1024 * 1024;
 /// Indentation can expand nested JSON to many times its captured size.
 const MAX_PRETTY_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FIELD_BYTES: usize = 64 * 1024;
+// Keep room for generated headers in both this map and the HTTP client's map.
+const MAX_HEADERS: usize = 1024;
 const MAX_TIMEOUT: Duration = Duration::from_secs(300);
 
 #[derive(Clone, Copy, Debug)]
@@ -124,20 +126,37 @@ pub fn execute(
         "use request authentication instead of credentials in the URL"
     );
     url.set_fragment(None);
-    if !request.query.is_empty() {
-        let mut query = url.query_pairs_mut();
-        for pair in &request.query {
-            let name = environment.render(&pair.name, MAX_FIELD_BYTES)?;
-            let value = environment.render(&pair.value, MAX_FIELD_BYTES)?;
-            query.append_pair(&name, &value);
-        }
+    // Bound the encoded result as well as each input. A short template can
+    // repeat a large variable in many query pairs or headers.
+    ensure!(
+        url.as_str().len() <= MAX_FIELD_BYTES,
+        "request URL exceeds 64 KiB"
+    );
+    for pair in &request.query {
+        let name = environment.render(&pair.name, MAX_FIELD_BYTES)?;
+        let value = environment.render(&pair.value, MAX_FIELD_BYTES)?;
+        url.query_pairs_mut().append_pair(&name, &value);
+        ensure!(
+            url.as_str().len() <= MAX_FIELD_BYTES,
+            "request URL exceeds 64 KiB"
+        );
     }
 
+    ensure!(
+        request.headers.len() <= MAX_HEADERS,
+        "request exceeds {MAX_HEADERS} headers"
+    );
+    let mut header_bytes = 0_usize;
     let mut headers = HeaderMap::new();
     for pair in &request.headers {
         let name = HeaderName::from_bytes(pair.name.trim().as_bytes())
             .context("invalid HTTP header name")?;
         let expanded = environment.render(&pair.value, MAX_FIELD_BYTES)?;
+        header_bytes += name.as_str().len() + expanded.len();
+        ensure!(
+            header_bytes <= MAX_REQUEST_BYTES,
+            "expanded headers exceed 32 MiB"
+        );
         let mut value = HeaderValue::from_str(&expanded)
             .with_context(|| format!("invalid value for header {name}"))?;
         if name == AUTHORIZATION || name == "proxy-authorization" || name == "cookie" {
@@ -229,6 +248,33 @@ pub fn execute(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn oversized_request_metadata_fails_before_sending() {
+        let mut request = Request {
+            url: "http://127.0.0.1:1/".into(),
+            ..Request::default()
+        };
+        let mut env = Environment::default();
+        env.variables
+            .insert("VALUE".into(), "/".repeat(MAX_FIELD_BYTES / 4));
+        let pair = Header {
+            name: "x-test".into(),
+            value: "{{VALUE}}".into(),
+        };
+        let error = |request: &Request| {
+            execute(request, &env, ClientOptions::default())
+                .err()
+                .unwrap()
+                .to_string()
+        };
+
+        request.query = vec![pair.clone(); 2];
+        assert_eq!(error(&request), "request URL exceeds 64 KiB");
+        request.query.clear();
+        request.headers = vec![pair; MAX_HEADERS + 1];
+        assert_eq!(error(&request), "request exceeds 1024 headers");
+    }
 
     #[test]
     fn formatted_json_stops_at_the_size_limit() {
